@@ -34,7 +34,7 @@ The 5.0.0 package summary is 116 characters. It is derived from `manifest.json`,
 Version 5.0.0 needs new screenshots before upload. The 4.6.1 set shows Quick Copy IDs, the IDs tab and JSON export, which 5.0.0 removed, and must not be reused.
 
 1. Main view: grade, Toggle Pendo Debugger, Identity checks and findings.
-2. Main view scrolled to the badge and automatic-check settings.
+2. Main view with the one-time automatic-check offer and the issues box.
 
 Each screenshot is 1280 by 800 pixels, opaque RGB PNG. Screenshots use sample data and the extension's actual popup structure and styles. They are illustrations of the product, not diagnostic evidence from a customer's environment. Replace the old v2.2 screenshots when updating the listing.
 
@@ -48,9 +48,9 @@ Inspect the Pendo agent on a web page, show an installation grade and diagnostic
 | --- | --- |
 | `activeTab` | Inspect the Pendo agent and related setup signals on the page the user invokes the extension on. |
 | `scripting` | Execute health/setup diagnostic functions and the user-requested Pendo debugger command in that page's main JavaScript context. |
-| `storage` | Save the toolbar-badge and optional automatic-check preferences locally in Chrome. |
+| `storage` | Save two yes/no preferences locally in Chrome: whether automatic checks are on, and whether the user declined the offer. |
 | `tabs` | Read the current page URL for diagnostic context, respond to navigation and tab changes to keep badge state current, and open the user-requested GitHub feedback page. |
-| Optional host permission `<all_urls>` | Allow an opt-in, smaller Pendo readiness-and-identity probe after website page loads. This access is requested when automatic checks are enabled and removal is requested when disabled. It is not required for the default popup-only workflow. |
+| Optional host permission `<all_urls>` | Allow an opt-in, smaller Pendo readiness-and-identity probe after website page loads. This access is requested only when the user presses Allow on the one-time offer or the footer link. It is not required for the default popup-only workflow. |
 
 ## Privacy-practices evidence
 
@@ -58,14 +58,15 @@ Do not reuse a blanket "no data handled" or "nothing leaves the extension" decla
 
 | Data | Current use |
 | --- | --- |
-| Visitor ID, account ID and metadata values | Not collected. In-page code checks whether they are set and returns only yes/no answers, field counts, and field names and types. No value is returned to the extension, displayed, copied, stored or sent. |
+| Visitor ID and account ID | Read and shown in the popup, with a copy button each. Held in memory only while the popup is open. Never stored, logged, sent, added to feedback or copied issues, or shown on the badge. |
+| Metadata values | Not collected. In-page code returns only field counts, and field names and types. |
 | Current URL and page resources | The URL (origin and path only), script elements, resource timing and CSP headers are inspected locally for the requested diagnostics. |
 | Extension interactions and check counts | Sent as usage-event payloads to the publisher's Cloudflare Worker. No inspected URL, ID value, page content, cookie, or token is included in those payloads. |
-| Copied reports | Written to the user's clipboard when requested. Reports contain the page origin and path, findings, and field names, with no ID or metadata values. |
+| Copied issues and IDs | Written to the user's clipboard only when requested. Copied issues contain the page origin and path, grade and findings, with no ID or metadata values. An ID copy button copies that one ID. |
 | Technical feedback context | Sent to GitHub in the issue-composition URL when the user clicks Send feedback. The issue is not submitted automatically. |
-| Badge and automatic-check preferences | Saved locally with `chrome.storage.local`. |
+| Automatic-check preferences | Two booleans saved locally with `chrome.storage.local`. |
 
-Map this evidence to the dashboard's current category wording. For 5.0.0 the publisher may consider removing "Personally identifiable information", since no ID or metadata value is handled outside the page; Google's reviewers make the final call. Local handling of website content (scripts and CSP headers) and extension usage activity still apply. The form's certifications and saved selections must be reviewed in the actual dashboard; this document is not evidence they were changed or accepted.
+Map this evidence to the dashboard's current category wording. For 5.0.0 keep "Personally identifiable information" selected, because the popup reads and displays visitor and account IDs, even though it never stores or sends them. Local handling of website content (scripts and CSP headers) and extension usage activity still apply. The form's certifications and saved selections must be reviewed in the actual dashboard; this document is not evidence they were changed or accepted.
 
 ## Submission state
 

@@ -4,7 +4,7 @@ All notable changes to the Pendo Health Check Chrome extension are documented he
 
 ## [5.0.0] - 2026-11-29
 
-No ID or metadata values leave the inspected page. The extension still checks whether a visitor ID, account ID and metadata are set, but the in-page code turns those into yes/no answers and field counts before anything reaches the popup.
+One screen, fewer controls, and no ID or metadata value is ever stored or sent. The popup shows the visitor ID and account ID so you can read and copy them, but holds them only in memory while it is open. Metadata is reduced to field counts inside the page.
 
 ### Removed
 
@@ -13,15 +13,23 @@ No ID or metadata values leave the inspected page. The extension still checks wh
 - The tabs. The popup is now one screen.
 - Reading the subscription ID and session ID.
 - Running `pendo.validateInstall()` during Copy Issues. Its console output includes the visitor ID and metadata values.
+- The badge and auto-check switches, and the Settings section. The badge is always on.
+- The URL chip, the "Pendo Service Status" caption and the "All systems operational" box.
+- The Copy Issues button, the one-line issue rows and the "Why this grade?" drop-down.
+- The "Anonymous context" note. The Visitor ID row already shows an anonymous ID.
 - The `copy_chip`, `copy_ids_json` and `tab_switch` usage events.
 
 ### Changed
 
-- Toggle Pendo Debugger is the main action, with a short note that it reads no values.
-- New Identity checks rows show Visitor ID as Set, Anonymous or Missing, Account ID as Set or Missing, and metadata as field counts.
+- Toggle Pendo Debugger is the main action.
+- Auto-check is offered once, under the debugger button. Allow asks Chrome for website access; No thanks hides the offer and adds a "Turn on auto-check" link to the footer.
+- Active issues are one box with a copy icon. Each issue shows its title, why it matters, the fix and a Docs link. The copy icon copies the same text.
+- New Identity checks rows show the Visitor ID and Account ID values with a copy button each (anonymous IDs in amber), or Missing, and metadata as field counts.
+- IDs are never written to storage, logged, sent to analytics, added to feedback, put in copied issues or shown on the badge.
+- An A grade now means nothing to fix: any warning caps the grade at B. An anonymous visitor's missing account ID no longer counts as a warning.
+- Squared corners and a smaller grade square.
 - Health check details no longer include the visitor or account ID text.
-- The page URL is shown and reported without its query string or hash.
-- The badge and auto-check switches moved from the Tools tab to the bottom of the main view.
+- Copied issues name the page without its query string or hash.
 - The API key is reduced to a yes/no check.
 
 ## [4.6.1] - 2026-11-04

@@ -102,12 +102,6 @@ body { width: 384px; background: var(--bg); }
 .ph-hero[data-status="outage"]   .ph-grade { background: var(--err-500); }
 
 .ph-hero-text { flex: 1; min-width: 0; }
-.ph-hero-caption {
-  font-size: 10px; font-weight: 600;
-  letter-spacing: .08em; text-transform: uppercase;
-  color: var(--muted-fg);
-  margin-bottom: 2px;
-}
 .ph-hero-title {
   font-size: 15px; font-weight: 700; letter-spacing: -.2px;
   line-height: 1.15;
@@ -170,33 +164,7 @@ body { width: 384px; background: var(--bg); }
 .ph-panel { display: none; }
 .ph-panel[aria-hidden="false"] { display: block; }
 
-/* URL chip */
-.ph-url {
-  display: flex; align-items: center; gap: 6px;
-  padding: 6px 10px;
-  background: #fafafa;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  margin-bottom: 12px;
-  min-width: 0;
-}
-.ph-url svg { flex: 0 0 auto; color: var(--muted-fg); }
-.ph-url-text {
-  flex: 1; min-width: 0;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  color: var(--fg);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-
-/* v5: privacy note under the debugger button */
-.ph-privacy-note {
-  font-size: 10.5px; line-height: 1.35;
-  color: var(--muted-fg);
-  margin: 6px 0 0;
-}
-
-/* v5: identity checks, presence only */
+/* v5: identity checks */
 .ph-identity { margin: 12px 0; }
 .ph-idrows {
   border: 1px solid var(--border);
@@ -215,7 +183,6 @@ body { width: 384px; background: var(--bg); }
 .ph-idrow-state[data-sev="pass"] { color: var(--ok-700); }
 .ph-idrow-state[data-sev="warn"] { color: var(--warn-700); }
 .ph-idrow-state[data-sev="fail"] { color: var(--err-700); }
-.ph-subhead.ph-settings-head { margin-top: 16px; }
 
 /* Section heading */
 .ph-subhead {
@@ -259,19 +226,6 @@ body { width: 384px; background: var(--bg); }
 .ph-issue svg { flex: 0 0 auto; margin-top: 1px; }
 .ph-issue-text { flex: 1; min-width: 0; word-break: break-word; }
 
-/* OK block (healthy state) */
-.ph-ok {
-  padding: 16px 12px;
-  text-align: center;
-  border: 1px dashed var(--ok-200);
-  background: var(--ok-50);
-  border-radius: 10px;
-  color: var(--ok-700);
-}
-.ph-ok svg { display: inline-block; margin-bottom: 4px; }
-.ph-ok-title { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
-.ph-ok-sub { font-size: 11px; opacity: .85; }
-
 /* Buttons */
 .ph-btn {
   width: 100%;
@@ -313,73 +267,6 @@ body { width: 384px; background: var(--bg); }
   50% { box-shadow: 0 0 0 6px rgba(235,71,120,0); }
 }
 .ph-btn.is-pulsing { animation: ph-pulse 1.5s ease-in-out 3; }
-
-/* Why-this-grade disclosure (native <details>) */
-.ph-why {
-  margin-top: 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: #fff;
-}
-.ph-why summary {
-  list-style: none;
-  cursor: pointer;
-  display: flex; align-items: center; gap: 8px;
-  padding: 9px 11px;
-  font-size: 12px; font-weight: 500;
-  color: var(--fg);
-  user-select: none;
-}
-.ph-why summary::-webkit-details-marker { display: none; }
-.ph-why .ph-why-chev {
-  margin-left: auto;
-  color: var(--muted-fg);
-  transition: transform .15s ease;
-}
-.ph-why[open] .ph-why-chev { transform: rotate(180deg); }
-.ph-why-body {
-  padding: 10px 12px 12px;
-  border-top: 1px solid var(--border);
-  font-size: 12px;
-  color: var(--muted-fg);
-  line-height: 1.55;
-}
-.ph-why-body p { margin: 0 0 8px; }
-.ph-why-body p:last-child { margin-bottom: 0; }
-.ph-why-body code {
-  font-family: var(--mono);
-  font-size: 11px;
-  background: var(--muted);
-  padding: 1px 4px;
-  border-radius: 3px;
-  color: var(--fg);
-}
-.ph-why-body a { color: var(--pank); text-decoration: none; font-weight: 500; }
-.ph-why-body a:hover { text-decoration: underline; }
-
-/* v4.3: Per-issue blocks inside the Why-this-grade disclosure.
-   One .ph-why-item per active issue. Title + why paragraph + Fix line. */
-.ph-why-item { padding: 10px 0; border-top: 1px solid var(--border); }
-.ph-why-item:first-child { border-top: none; padding-top: 4px; }
-.ph-why-item-title {
-  font-size: 12px; font-weight: 600; color: var(--fg);
-  margin-bottom: 4px;
-  display: flex; align-items: center; gap: 6px;
-}
-.ph-why-item-title svg { flex: 0 0 auto; }
-.ph-why-item p { margin: 0 0 6px; font-size: 12px; line-height: 1.55; color: var(--muted-fg); }
-.ph-why-item p:last-child { margin-bottom: 0; }
-.ph-why-item code {
-  font-family: var(--mono);
-  font-size: 10.5px;
-  background: var(--muted);
-  padding: 1px 4px;
-  border-radius: 3px;
-  color: var(--fg);
-  white-space: nowrap;
-}
-.ph-why-item a { color: var(--pank); text-decoration: none; font-weight: 500; }
-.ph-why-item a:hover { text-decoration: underline; }
 
 /* Why-this-grade — inner check rows (from runtime diagnostics) */
 .ph-check {
@@ -521,51 +408,62 @@ body { width: 384px; background: var(--bg); }
 }
 @keyframes ph-spin { to { transform: rotate(360deg); } }
 
-/* Tools tab settings: same rhythm as the rest, with a custom switch */
-.ph-setting {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
-  font-size: 12px;
-  color: var(--fg);
-  border-bottom: 1px solid var(--border);
-}
-.ph-setting:last-child { border-bottom: none; }
-.ph-setting-stacked { align-items: flex-start; }
-.ph-setting-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-.ph-setting-sub {
-  font-size: 11px;
-  color: var(--muted-fg);
-  line-height: 1.4;
-}
-.ph-switch {
-  position: relative;
-  display: inline-block;
-  width: 32px; height: 18px;
-  flex-shrink: 0;
-}
-.ph-switch input { opacity: 0; width: 0; height: 0; }
-.ph-switch-track {
-  position: absolute; inset: 0;
-  background: var(--border-strong);
-  border-radius: 999px;
-  transition: background 0.15s;
-  cursor: pointer;
-}
-.ph-switch-track::before {
-  content: "";
-  position: absolute;
-  top: 2px; left: 2px;
-  width: 14px; height: 14px;
-  background: #fff;
-  border-radius: 50%;
-  transition: transform 0.15s;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.15);
-}
-.ph-switch input:checked + .ph-switch-track { background: var(--pank); }
-.ph-switch input:checked + .ph-switch-track::before { transform: translateX(14px); }
-
 /* v4.5 / UPDATE_2.md: feedback modal CSS removed. "Send feedback" is now
    a one-click handler that opens a pre-filled GitHub issue compose URL
    in a new tab. The popup never owns a textarea, so there's no modal,
    scrim, or modal-content styles to ship. */
+
+/* ===========================================================================
+   v5 (mockup 8): squared corners, 40px grade, one-time auto-check ask,
+   one issue box with a copy icon, ID rows with copy buttons.
+   =========================================================================== */
+*:not(.ph-spinner), *:not(.ph-spinner)::before, *:not(.ph-spinner)::after { border-radius: 0 !important; }
+.ph-grade { width: 40px; height: 40px; font-size: 22px; box-shadow: none; }
+.ph-hero { padding: 10px 12px; box-shadow: none; }
+.ph-btn { box-shadow: none; }
+.ph-home-actions > .ph-actions:first-child { margin-top: 0; }
+
+.ph-ask { border: 1px solid var(--pank); background: var(--pank-50); padding: 10px 12px; margin: 0 0 12px; }
+.ph-ask-title { font-size: 13px; font-weight: 600; color: var(--fg); margin-bottom: 4px; }
+.ph-ask-text { font-size: 12px; line-height: 1.4; color: var(--muted-fg); margin-bottom: 10px; }
+.ph-ask-actions { display: flex; gap: 8px; align-items: stretch; }
+.ph-ask-actions .ph-btn {
+  flex: 0 0 auto; width: auto; min-height: 0;
+  height: 30px; margin: 0; padding: 0 14px; font-size: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+
+.ph-issuebox { position: relative; border: 1px solid var(--warn-500); background: #fff8ee; padding: 8px 34px 8px 10px; }
+.ph-issuebox[data-sev="err"] { border-color: var(--err-500); }
+.ph-issuebox-copy {
+  position: absolute; top: 5px; right: 5px; width: 24px; height: 24px;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; background: transparent; color: var(--warn-700); cursor: pointer; padding: 0;
+}
+.ph-issuebox-copy.is-copied { color: var(--ok-700); }
+.ph-ib-item + .ph-ib-item { border-top: 1px solid #f3d9b4; margin-top: 8px; padding-top: 8px; }
+.ph-ib-title { font-size: 12px; font-weight: 600; color: var(--warn-700); margin-bottom: 3px; }
+.ph-ib-item[data-sev="err"] .ph-ib-title { color: var(--err-700); }
+.ph-ib-p { font-size: 11.5px; line-height: 1.45; color: var(--fg); margin-top: 3px; word-break: break-word; }
+.ph-ib-p code { font-size: 11px; background: #fdecd3; padding: 0 3px; font-family: var(--mono); }
+.ph-ib-p a { color: var(--pank-700); text-decoration: none; }
+.ph-ib-p a:hover { text-decoration: underline; }
+
+.ph-footer-auto { margin-left: auto; margin-right: 12px; }
+
+.ph-idrow { display: flex; align-items: center; padding: 6px 10px; }
+.ph-idrow-label { flex: 0 0 auto; margin-right: 12px; }
+.ph-idrow-state { margin-left: auto; }
+.ph-idrow-state.ph-idval {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+}
+.ph-idcopy {
+  flex: 0 0 26px; width: 26px; height: 22px; margin-left: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); background: #fff; color: var(--muted-fg); padding: 0; cursor: pointer;
+}
+.ph-idcopy:hover { color: var(--fg); border-color: var(--border-strong); }
+.ph-idcopy.is-copied { color: var(--ok-700); }
+.ph-idcopy-empty { border-color: transparent; background: transparent; cursor: default; }
+

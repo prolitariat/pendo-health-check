@@ -7,18 +7,18 @@ Pendo Health Check
 Side project, not an official Pendo product. A-F install grade, one-click Pendo debugger, optional auto-check badge.
 
 --- DETAILED DESCRIPTION ---
-Inspect a page's Pendo installation and open Pendo's debugger from one compact popup, without the extension ever reading your visitor, account or metadata values.
+Inspect a page's Pendo installation and open Pendo's debugger from one compact popup. Visitor and account IDs are shown for you to copy, and never stored or sent.
 
 Pendo Health Check is an independent side project built by a Pendo user. It is not an official Pendo product and is not affiliated with or endorsed by Pendo. Please report extension problems through the GitHub issue tracker rather than Pendo support.
 
 ONE SCREEN
-See an A-to-F installation grade, toggle Pendo's on-page debugger, and review findings from the extension's health and setup checks. Use Copy Issues to Clipboard when actionable warnings or errors exist. Open Why this grade? for explanations, suggested fixes, and documentation links.
+See an A-to-F installation grade, toggle Pendo's on-page debugger, and review findings from the extension's health and setup checks. Active issues appear in one box with what is wrong, why it matters, the fix and a documentation link, and a copy icon to copy them all.
 
-IDENTITY CHECKS, NO VALUES
+IDENTITY CHECKS
 Visitor ID shows as Set, Anonymous or Missing. Account ID shows as Set or Missing. Metadata shows as field counts. The check runs inside the page and only the yes/no result reaches the extension.
 
 OPTIONAL AUTOMATIC CHECKS
-Choose whether to show the issue-count badge. Auto-check pages on load is off by default. Turning it on requests optional access to websites so a smaller background check can update the badge after page loads. Opening the popup runs the fuller analysis.
+The toolbar badge shows the issue count. The popup offers automatic checks once; allowing them requests optional access to websites so a smaller background check can update the badge after page loads. Opening the popup runs the fuller analysis.
 
 WHAT IT CHECKS
 Agent presence and readiness, identity, duplicate agent scripts, available configuration and metadata, hosting and network signals, snippet setup, CSP, framework clues, and supported consent-manager signals.
@@ -26,7 +26,7 @@ Agent presence and readiness, identity, duplicate agent scripts, available confi
 The grade uses this extension's rules. Network signals do not prove server-side event delivery, and consent findings are prompts for implementation review.
 
 PRIVACY AND SHARING
-Diagnostic analysis runs in your browser. Visitor ID, account ID and metadata values are never returned to the extension, shown, copied, stored or sent. The extension sends usage events to the publisher's Cloudflare Worker, including event names, extension version, and basic action context or check counts. Those usage-event payloads exclude inspected URLs, visitor/account ID values, page contents, cookies, and authentication tokens. Version 5.0.0 has no analytics opt-out setting.
+Diagnostic analysis runs in your browser. Visitor and account IDs are shown in the popup and copied only when you press their copy button; they are never stored or sent. Metadata values are never read into the extension. The extension sends usage events to the publisher's Cloudflare Worker, including event names, extension version, and basic action context or check counts. Those usage-event payloads exclude inspected URLs, visitor/account ID values, page contents, cookies, and authentication tokens. Version 5.0.0 has no analytics opt-out setting.
 
 Copied reports contain the page address without its query string, the findings, and metadata field names. Review them before sharing. Send feedback opens a GitHub issue draft with technical context; it does not submit an issue automatically. The extension also requests Pendo's public service-status summary for copied-report context.
 

@@ -10,13 +10,17 @@ When you open the popup, the extension reads the active page's URL, Pendo agent 
 
 ## Visitor, account and metadata values
 
-Version 5.0.0 does not collect, display, copy, store or send visitor ID, account ID or metadata values. Code that runs inside the inspected page checks whether those values are set and returns only the result: yes/no for the visitor ID (and whether it uses Pendo's anonymous prefix), yes/no for the account ID, the number of metadata fields, and each metadata field's name and value type for naming and type checks. The values themselves stay in the page and are never returned to the popup or the service worker.
+Version 5.0.0 reads the visitor ID and account ID so the popup can show them and let you copy each one. The popup holds them in memory only while it is open. They are never written to storage, logged, sent to analytics or any other service, added to the feedback page, included in copied issues, or shown on the toolbar badge. Closing the popup discards them.
 
-The page URL is shown and reported without its query string or hash. The extension no longer reads the Pendo subscription ID or session ID, and the Pendo API key is reduced to a yes/no check.
+Metadata values are not collected. Code inside the inspected page returns only the number of metadata fields, and each field's name and value type for naming and type checks.
+
+The background auto-check probe checks only whether a visitor ID and account ID are set, and whether the visitor ID uses Pendo's anonymous prefix. It keeps issue counts only.
+
+Copied issues name the page without its query string or hash. The extension no longer reads the Pendo subscription ID or session ID, and the Pendo API key is reduced to a yes/no check.
 
 Diagnostic analysis happens in the browser. The extension's usage-event payload does not include inspected URLs, identifier values, page contents, cookies, or authentication tokens.
 
-Badge and automatic-check preferences are stored in Chrome's local extension storage. The service worker keeps per-tab badge results in memory. Removing the extension removes its local extension storage through Chrome's normal uninstall process.
+Two yes/no preferences are stored in Chrome's local extension storage: whether automatic checks are on, and whether you chose No thanks. The service worker keeps per-tab badge results in memory. Removing the extension removes its local extension storage through Chrome's normal uninstall process.
 
 ## Usage analytics
 
@@ -26,11 +30,13 @@ The event payload contains the event name and extension version. Depending on th
 
 The analytics Worker source in this repository stores event names, versions, check counts, the Pendo-detected flag, and a server timestamp in Cloudflare D1. Its schema also supports a realm field, which the current extension event call sites do not populate. The source has no automatic deletion job or fixed event-retention period. Network providers may process standard connection details, including an IP address, while serving requests; this document makes no claim that infrastructure logs are disabled.
 
-Version 5.0.0 has no analytics opt-out setting. Turning off the toolbar badge or automatic checks does not disable popup usage events. For data-handling questions, contact noskoviak@gmail.com. Usage events do not include an identifier that lets the publisher reliably associate an event with a particular person.
+Version 5.0.0 has no analytics opt-out setting. Declining automatic checks does not disable popup usage events. For data-handling questions, contact noskoviak@gmail.com. Usage events do not include an identifier that lets the publisher reliably associate an event with a particular person.
 
 ## Clipboard and reports
 
-**Copy Issues to Clipboard** writes a diagnostic report to your system clipboard. The report contains the page's origin and path (no query string or hash), the extension's findings, and metadata field names where a finding is about a field. It contains no visitor ID, account ID or metadata values. Version 5.0.0 no longer adds `pendo.validateInstall()` output to the report.
+The copy icon on the issues box writes the listed issues to your system clipboard: the page's origin and path (no query string or hash), the grade, and each issue's title, explanation, fix and documentation link. It contains no visitor ID, account ID or metadata values. Version 5.0.0 no longer adds `pendo.validateInstall()` output.
+
+The copy buttons beside Visitor ID and Account ID write that one value to your clipboard, only when you press them.
 
 The extension does not automatically submit copied reports to Pendo, GitHub, or another recipient. Review the report before pasting it into a ticket, message, or AI service. Field names and page paths come from the inspected application, so check them before sharing.
 
@@ -44,7 +50,7 @@ Cloudflare, Pendo's public status service, and GitHub handle requests under thei
 
 ## Optional website access
 
-Automatic checks are off by default. Enabling them asks Chrome for optional access to websites using `<all_urls>`. With permission granted, a smaller probe checks agent readiness and whether a visitor ID and account ID are set after page loads to update the badge. It keeps only issue counts. Disabling the setting requests removal of that optional access.
+Automatic checks are off until you allow them. The popup offers them once; Allow asks Chrome for optional access to websites using `<all_urls>`. With permission granted, a smaller probe checks agent readiness and whether a visitor ID and account ID are set after page loads to update the badge. It keeps only issue counts. To turn automatic checks off, remove the site access in Chrome's extension settings.
 
 You can change extension permissions, disable it, or remove it through Chrome. Chrome may prevent inspection of internal or otherwise restricted pages.
 

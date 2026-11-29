@@ -1,6 +1,6 @@
 # Pendo Health Check
 
-A Chrome extension for inspecting the Pendo agent on the current web page. It brings an installation grade, debugger toggle, identity checks, and diagnostic report into one popup, without reading visitor, account or metadata values.
+A Chrome extension for inspecting the Pendo agent on the current web page. It brings an installation grade, debugger toggle, identity checks, and diagnostic findings into one popup. Visitor and account IDs are shown for copying and never stored or sent.
 
 **Independent side project built by a Pendo user. It is not an official Pendo product and is not affiliated with or endorsed by Pendo.** Report extension issues here rather than opening a Pendo support ticket.
 
@@ -8,9 +8,9 @@ A Chrome extension for inspecting the Pendo agent on the current web page. It br
 
 ## Current version: 5.0.0
 
-The popup is one screen. It shows the grade, **Toggle Pendo Debugger**, and **Identity checks** (Visitor ID as Set, Anonymous or Missing; Account ID as Set or Missing; metadata as field counts). **Copy Issues to Clipboard** appears when actionable warnings or errors exist. The badge and optional automatic-check settings are at the bottom, and the footer contains the version and **Send feedback**.
+The popup is one screen. It shows the grade, **Toggle Pendo Debugger**, a one-time offer to turn on automatic checks, **Identity checks** (Visitor ID and Account ID values with copy buttons, anonymous IDs in amber, or Missing; metadata as field counts) and, when there are warnings or errors, one **Active issues** box with a copy icon. The footer contains the version, **Turn on auto-check** (after No thanks) and **Send feedback**.
 
-Version 5.0.0 removed Quick Copy IDs, the IDs tab and JSON export. The in-page checks return yes/no answers and counts only, so no ID or metadata value reaches the extension.
+Version 5.0.0 removed the IDs tab, JSON export, the badge and auto-check switches, and the "Why this grade?" drop-down. IDs live in popup memory only; no ID or metadata value is stored or sent.
 
 ## Install and test
 
@@ -31,8 +31,8 @@ After replacing files, click **Reload** on the extension card and reopen the pop
 
 | View | Available actions |
 | --- | --- |
-| Main view | Review the grade and findings; toggle Pendo's debugger; see whether visitor, account and metadata are set; copy actionable findings; open **Why this grade?** for details. |
-| Settings (bottom of main view) | Toggle the issue-count badge and opt in to a smaller automatic check after page loads. |
+| Main view | Review the grade and findings; toggle Pendo's debugger; see and copy the visitor and account IDs; copy the issues box. |
+| Auto-check offer | Shown once. Allow turns on a smaller automatic check after page loads; No thanks moves the offer to the footer. |
 
 On pages without Pendo, the popup displays **Pendo Not Detected**. Chrome's internal pages and other restricted pages cannot be inspected.
 
@@ -75,17 +75,17 @@ The extension fetches Pendo's public status summary for context in copied report
 
 ## Optional automatic checks
 
-**Auto-check pages on load** is off by default. Turning it on requests the optional `<all_urls>` permission. With access granted, the background service worker runs a smaller readiness-and-identity probe after page loads to update the badge. Opening the popup runs the fuller analysis.
+Automatic checks are off until you press **Allow**. Allowing them requests the optional `<all_urls>` permission. With access granted, the background service worker runs a smaller readiness-and-identity probe after page loads to update the badge. Opening the popup runs the fuller analysis.
 
 Turning automatic checks off requests removal of that optional access. Chrome restrictions and permission choices can prevent inspection of a page.
 
 ## Privacy and data handling
 
-Diagnostic analysis runs in the browser. Badge and auto-check preferences are stored in `chrome.storage.local`; per-tab badge results are held by the service worker.
+Diagnostic analysis runs in the browser. Two yes/no auto-check preferences are stored in `chrome.storage.local`; per-tab badge results are held by the service worker.
 
 The extension also sends usage events to the publisher's Cloudflare Worker. These contain event names and extension version, with basic context such as the Pendo-detected flag or check counts. The usage-event payload does not include inspected page URLs, ID values, page contents, cookies, or authentication tokens. This version has no analytics opt-out control.
 
-**Copy Issues** writes to your clipboard. A report contains the page origin and path (no query string or hash), the findings, and metadata field names. It has no ID or metadata values. Review it before sharing.
+The issues box's copy icon writes the issues to your clipboard with the page origin and path (no query string or hash) and the grade. It has no ID or metadata values. The ID copy buttons copy one ID each. Review before sharing.
 
 **Send feedback** opens a GitHub issue composition page containing extension and agent versions, realm, grade/status, issue severity counts, and browser user agent. It does not send page URLs or visitor/account IDs in that context and does not submit the issue for you. Text you add on GitHub is your responsibility to review.
 
@@ -97,7 +97,7 @@ See [PRIVACY.md](PRIVACY.md) for the data inventory and external services. The a
 | --- | --- |
 | `activeTab` | Inspect the active page after you invoke the extension. |
 | `scripting` | Run the health/setup checks and requested Pendo commands in the page. |
-| `storage` | Save badge and automatic-check preferences locally. |
+| `storage` | Save two yes/no automatic-check preferences locally. |
 | `tabs` | Read the current URL, respond to navigation/tab changes for badge state, and open the feedback page. |
 | Optional `<all_urls>` | Run the smaller automatic probe after page loads when the user opts in. |
 
