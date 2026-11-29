@@ -4,7 +4,6 @@ const STATUS_ICONS = { pass: "✅", warn: "⚠️", fail: "❌", info: "ℹ️" 
 // Badge preference — stored in chrome.storage.local
 // Canvas-rendered icon overlay for pixel-perfect badge positioning
 // ---------------------------------------------------------------------------
-var badgeEnabled = true; // default on
 function applyBadge() {
   var count = window.__lastTotalIssues || 0;
   var crits = window.__lastCriticals || 0;
@@ -20,36 +19,45 @@ function applyBadge() {
   }).catch(function() {});
 }
 
-// Load preference and wire toggle
-chrome.storage.local.get("badgeEnabled", function(result) {
-  if (result.badgeEnabled === false) badgeEnabled = false;
-  var checkbox = document.getElementById("badge-enabled");
-  if (checkbox) {
-    checkbox.checked = badgeEnabled;
-    checkbox.addEventListener("change", function() {
-      badgeEnabled = checkbox.checked;
-      chrome.storage.local.set({ badgeEnabled: badgeEnabled });
-      chrome.runtime.sendMessage({ type: "badge-pref-changed" }).catch(function() {});
-      applyBadge();
+// v5: the badge is always on and there is no auto-check switch. Instead the
+// popup asks once (#auto-check-ask). Allow requests <all_urls>; No thanks
+// hides the ask for good and the footer offers "Turn on auto-check" instead.
+// Storage holds two booleans only: autoCheckEnabled and autoCheckDeclined.
+function v5RequestAutoCheck(onDone) {
+  // Write intent first: on macOS the permission prompt can close the popup,
+  // and its callback never runs. background.js also listens to
+  // chrome.permissions.onAdded, so a grant is picked up either way.
+  chrome.storage.local.set({ autoCheckEnabled: true, autoCheckDeclined: false });
+  chrome.runtime.sendMessage({ type: "auto-check-pref-changed" }).catch(function () {});
+  try {
+    chrome.permissions.request({ origins: ["<all_urls>"] }, function (granted) {
+      if (!granted) {
+        chrome.storage.local.set({ autoCheckEnabled: false });
+        chrome.runtime.sendMessage({ type: "auto-check-pref-changed" }).catch(function () {});
+      } else {
+        try { trackEvent("auto_check_enabled"); } catch (_) {}
+      }
+      if (onDone) onDone(!!granted);
     });
+  } catch (_) {
+    chrome.storage.local.set({ autoCheckEnabled: false });
+    chrome.runtime.sendMessage({ type: "auto-check-pref-changed" }).catch(function () {});
+    if (onDone) onDone(false);
   }
-});
+}
 
-// v4.1: "Auto-check pages on load" toggle (Tools tab).
-// Flipping it ON triggers chrome.permissions.request for <all_urls>. If the
-// user denies, we revert the toggle. Flipping OFF revokes the permission so
-// the install footprint shrinks back to default. background.js listens for
-// permission grants/revocations and starts/stops the proactive injection.
-(function v4WireAutoCheck() {
-  var checkbox = document.getElementById("auto-check-enabled");
-  if (!checkbox) return;
-  // Initial state must reflect both the stored preference AND whether the
-  // host permission is currently granted. If the user revoked the permission
-  // via Chrome settings, the toggle should snap back to off.
+function v5ShowAutoCheckUi(granted, declined) {
+  var ask = document.getElementById("auto-check-ask");
+  var later = document.getElementById("auto-check-later");
+  if (ask) ask.style.display = (!granted && !declined) ? "" : "none";
+  if (later) later.style.display = (!granted && declined) ? "" : "none";
+}
+
+(function v5WireAutoCheckAsk() {
   Promise.all([
     new Promise(function (resolve) {
-      chrome.storage.local.get("autoCheckEnabled", function (r) {
-        resolve(r && r.autoCheckEnabled === true);
+      chrome.storage.local.get(["autoCheckEnabled", "autoCheckDeclined"], function (r) {
+        resolve(r || {});
       });
     }),
     new Promise(function (resolve) {
@@ -59,52 +67,28 @@ chrome.storage.local.get("badgeEnabled", function(result) {
     })
   ]).then(function (results) {
     var saved = results[0], granted = results[1];
-    var effective = saved && granted;
-    checkbox.checked = effective;
-    // If the saved pref disagrees with the actual permission state, normalize.
-    if (saved && !granted) {
-      try { chrome.storage.local.set({ autoCheckEnabled: false }); } catch (_) {}
+    // Keep the stored flag in step with the real permission (the user can
+    // revoke it from Chrome's settings at any time).
+    if (granted !== (saved.autoCheckEnabled === true)) {
+      try { chrome.storage.local.set({ autoCheckEnabled: granted }); } catch (_) {}
+      chrome.runtime.sendMessage({ type: "auto-check-pref-changed" }).catch(function () {});
     }
+    v5ShowAutoCheckUi(granted, saved.autoCheckDeclined === true);
   });
-  checkbox.addEventListener("change", function () {
-    if (checkbox.checked) {
-      // Turning ON. Write the intent to storage IMMEDIATELY, before requesting
-      // permission. Chrome's permission prompt on some platforms (notably
-      // macOS) steals focus and closes the popup — once the popup's JS
-      // context is destroyed, any callback that hadn't fired yet is lost.
-      // Writing storage first means the user's intent is persisted regardless
-      // of popup lifecycle. If the user denies the prompt, we revert below;
-      // and on the next popup open the init reconciliation in this same IIFE
-      // normalizes any "saved=true but not granted" mismatch.
-      chrome.storage.local.set({ autoCheckEnabled: true });
-      chrome.runtime.sendMessage({ type: "auto-check-pref-changed" }).catch(function () {});
-      try {
-        chrome.permissions.request({ origins: ["<all_urls>"] }, function (granted) {
-          if (!granted) {
-            // User denied — revert.
-            chrome.storage.local.set({ autoCheckEnabled: false });
-            chrome.runtime.sendMessage({ type: "auto-check-pref-changed" }).catch(function () {});
-            checkbox.checked = false;
-          } else {
-            try { trackEvent("auto_check_enabled"); } catch (_) {}
-          }
-        });
-      } catch (_) {
-        // Synchronous error — revert to be safe.
-        chrome.storage.local.set({ autoCheckEnabled: false });
-        chrome.runtime.sendMessage({ type: "auto-check-pref-changed" }).catch(function () {});
-        checkbox.checked = false;
-      }
-    } else {
-      // Turning OFF — flip storage immediately, then revoke the permission.
-      chrome.storage.local.set({ autoCheckEnabled: false });
-      chrome.runtime.sendMessage({ type: "auto-check-pref-changed" }).catch(function () {});
-      try {
-        chrome.permissions.remove({ origins: ["<all_urls>"] }, function () {
-          try { trackEvent("auto_check_disabled"); } catch (_) {}
-        });
-      } catch (_) {}
-    }
+
+  var allow = document.getElementById("auto-check-allow");
+  var skip = document.getElementById("auto-check-skip");
+  var later = document.getElementById("auto-check-later");
+  if (allow) allow.addEventListener("click", function () {
+    v5RequestAutoCheck(function (granted) { v5ShowAutoCheckUi(granted, !granted); if (!granted) chrome.storage.local.set({ autoCheckDeclined: true }); });
+  });
+  if (skip) skip.addEventListener("click", function () {
+    chrome.storage.local.set({ autoCheckDeclined: true, autoCheckEnabled: false });
+    try { trackEvent("auto_check_declined"); } catch (_) {}
+    v5ShowAutoCheckUi(false, true);
+  });
+  if (later) later.addEventListener("click", function () {
+    v5RequestAutoCheck(function (granted) { v5ShowAutoCheckUi(granted, true); });
   });
 })();
 
@@ -152,7 +136,7 @@ function showView(id) {
     el.classList.toggle("is-active", v === id);
   });
   var anyEmpty = id === "loading" || id === "not-detected" || id === "error-state";
-  ["hero", "tabs", "content"].forEach(function (uid) {
+  ["hero", "content"].forEach(function (uid) {
     var el = document.getElementById(uid);
     if (el && anyEmpty) el.style.display = "none";
   });
@@ -162,10 +146,8 @@ function showTabs() {
   // v4: reveal hero card, segmented tabs, and the main content area.
   // Called once we've confirmed Pendo is present on the page.
   var hero    = document.getElementById("hero");
-  var tabs    = document.getElementById("tabs");
   var content = document.getElementById("content");
   if (hero)    hero.style.display = "flex";
-  if (tabs)    tabs.style.display = "flex";
   if (content) content.style.display = "block";
   // v4.2: ensure no empty state is left dangling visually.
   ["loading", "not-detected", "error-state"].forEach(function (v) {
@@ -344,11 +326,8 @@ let lastSetupData = null;
 // ---------------------------------------------------------------------------
 
 function renderChecks(checks) {
-  // v4.3: this function used to populate #checks-list with .ph-check rows.
-  // README v3 says the Why-this-grade disclosure body contains per-issue
-  // .ph-why-item blocks (rendered by v4RenderWhyItems), NOT the full check
-  // list. So no DOM rendering happens here anymore — kept only for the
-  // bookkeeping (counts, lastHealthData, prelim grade, copy-button pulse).
+  // No DOM rendering here; issues render in one box (v4RenderIssuesList).
+  // Kept for bookkeeping: counts, lastHealthData, the preliminary grade.
   lastHealthData = { checks: checks };
   window.__lastChecks = checks;
 
@@ -370,53 +349,11 @@ function renderChecks(checks) {
     checks_fail: fail,
   });
 
-  // Pulse the copy button if there are issues to copy
-  if (warn > 0 || fail > 0) {
-    const copyBtn = document.getElementById("tool-copy-issues");
-    if (copyBtn) {
-      setTimeout(() => copyBtn.classList.add("is-pulsing"), 800);
-      setTimeout(() => copyBtn.classList.remove("is-pulsing"), 5300);
-    }
-  }
-
   // Compute preliminary grade from HC data only — don't render yet.
   // Grade card stays hidden until setup analysis finishes (avoids flash).
   var prelimGrade = computeGrade(checks, []);
   window.__prelimGrade = prelimGrade;
 }
-
-// ---------------------------------------------------------------------------
-// Health Check — copy (Feature 4: Smart Remediation)
-// ---------------------------------------------------------------------------
-
-const REMEDIATION_MAP = {
-  "Pendo Agent Loaded": {
-    fail: "FIX: The Pendo snippet is not on this page. Add it to your <head>:\n  <script async src='https://cdn.pendo.io/agent/static/YOUR_API_KEY/pendo.js'></script>\n  Find your API key: app.pendo.io → Settings → Subscription Settings → App Details\n  Docs: https://support.pendo.io/hc/en-us/articles/360046272771-Developer-s-guide-to-implementing-Pendo-using-the-install-script"
-  },
-  "Pendo Ready": {
-    warn: "FIX: pendo.isReady() is false — pendo.initialize() hasn't been called, or it ran before the script finished loading. Ensure initialize() runs after the Pendo script loads.\n  Docs: https://support.pendo.io/hc/en-us/articles/360046272771-Developer-s-guide-to-implementing-Pendo-using-the-install-script",
-    fail: "FIX: pendo.isReady() threw an error. Clear browser cache, hard reload, and verify your snippet URL matches your subscription.\n  Docs: https://support.pendo.io/hc/en-us/articles/360046272771-Developer-s-guide-to-implementing-Pendo-using-the-install-script"
-  },
-  "Visitor ID": {
-    warn: "FIX: Anonymous visitor ID detected. Pass a stable, unique ID from your auth system (e.g. user.id, email, UUID) via pendo.initialize({ visitor: { id: 'YOUR_USER_ID' } }).\n  Docs: https://support.pendo.io/hc/en-us/articles/360046272771-Developer-s-guide-to-implementing-Pendo-using-the-install-script",
-    fail: "FIX: No visitor ID. Call pendo.initialize() with a visitor.id after the user authenticates — not on page load before the user is known.\n  Docs: https://support.pendo.io/hc/en-us/articles/360046272771-Developer-s-guide-to-implementing-Pendo-using-the-install-script"
-  },
-  "Account ID": {
-    warn: "FIX: No account ID. For B2B apps, pass the organization/tenant ID via pendo.initialize({ account: { id: 'ACCOUNT_ID' } }). Single-user apps can skip this.\n  Docs: https://support.pendo.io/hc/en-us/articles/360046272771-Developer-s-guide-to-implementing-Pendo-using-the-install-script"
-  },
-  "Pendo Instances": {
-    warn: "FIX: Multiple Pendo instances detected — causes double-counted analytics and guide conflicts. Check for duplicate <script> tags (View Source → search 'pendo'), duplicate bundler imports, or GTM + hardcoded snippet overlap.\n  Docs: https://support.pendo.io/hc/en-us/articles/360046272771-Developer-s-guide-to-implementing-Pendo-using-the-install-script"
-  },
-  "Data Transmission": {
-    warn: "FIX: Pendo requests are blocked. Disable your ad blocker for this domain, or ask IT to allowlist *.pendo.io. If using a corporate proxy/VPN, verify data.pendo.io and cdn.pendo.io are reachable.\n  Docs: https://support.pendo.io/hc/en-us/articles/360032209131-Content-Security-Policy-for-Pendo"
-  },
-  "Feature Flags": {
-    warn: "FIX: Pendo features are explicitly disabled in your config. Review your pendo.initialize() options and remove disable flags if unintentional.\n  Docs: https://support.pendo.io/hc/en-us/articles/360046272771-Developer-s-guide-to-implementing-Pendo-using-the-install-script"
-  },
-  "Data Host": {
-    warn: "FIX: Could not determine Pendo's data or content host. The agent may not be fully initialized. Check your pendo.initialize() call for contentHost and dataHost options.\n  Docs: https://support.pendo.io/hc/en-us/articles/360046272771-Developer-s-guide-to-implementing-Pendo-using-the-install-script"
-  }
-};
 
 // ---------------------------------------------------------------------------
 // Grade Calculation — unified score from HC + setup data
@@ -428,7 +365,11 @@ function computeGrade(hcChecks, setupIssues) {
 
   // v4.4: info severity does NOT lower the grade (per UPDATE_1.md). Only
   // warn and fail deduct points. infos are still counted for the summary.
+  // v5: an anonymous visitor has no account by design, so its missing
+  // account ID does not count against the grade.
+  var anon = !!(window.__lastValues && window.__lastValues.visitorAnonymous === true);
   (hcChecks || []).forEach(function(c) {
+    if (anon && c.label === "Account ID" && c.status === "warn") return;
     if (c.status === "fail") { score -= 10; criticals++; }
     else if (c.status === "warn") { score -= 3; warnings++; }
     else if (c.status === "info") { infos++; }
@@ -450,6 +391,9 @@ function computeGrade(hcChecks, setupIssues) {
   else if (score >= 60) { letter = "C"; cssClass = "grade-c"; }
   else if (score >= 40) { letter = "D"; cssClass = "grade-d"; }
   else { letter = "F"; cssClass = "grade-f"; }
+  // v5: an A means nothing to fix. Any warning or critical caps it at B, so
+  // the letter always matches the hero color.
+  if (letter === "A" && (warnings > 0 || criticals > 0)) { letter = "B"; cssClass = "grade-b"; }
 
   var parts = [];
   if (criticals > 0) parts.push(criticals + " critical");
@@ -495,20 +439,7 @@ var V4_SVG = {
   info:         '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
 };
 
-// Frequent ID copy actions are available immediately on Status. The IDs
-// tab retains the full table and JSON export.
-var V4_CHIPS_HOME = [
-  { key: "visitorId", label: "Visitor ID" },
-  { key: "accountId", label: "Account ID" }
-];
-var V4_CHIPS_IDS = [
-  { key: "visitorId",      label: "Visitor" },
-  { key: "accountId",      label: "Account" },
-  { key: "subscriptionId", label: "Subscription" },
-  { key: "sessionId",      label: "Session" },
-  { key: "version",        label: "Agent" },
-  { key: "realm",          label: "Realm" }
-];
+// v5: Quick Copy chip specs removed. No ID values reach the popup.
 
 // --- State derivation ----------------------------------------------------
 
@@ -540,10 +471,12 @@ function v4RenderHero(grade, state, issueCount, infoCount) {
   square.textContent = grade && grade.letter ? grade.letter : "—";
   square.title = grade ? (grade.score + " / 100 · " + grade.summary) : "";
 
+  // v5: the grade sits in the header bar, so the title is one word and
+  // the longer status line becomes the hover text.
   var titles = {
-    healthy:  "Pendo is healthy",
-    degraded: "Pendo is degraded",
-    outage:   "Pendo is not running"
+    healthy:  "Healthy",
+    degraded: "Degraded",
+    outage:   "Not running"
   };
   // v4.4: when only info issues exist on a healthy page, the sub-line
   // reads "Healthy · N notes" instead of the default copy.
@@ -558,6 +491,7 @@ function v4RenderHero(grade, state, issueCount, infoCount) {
 
   titleEl.textContent = titles[state] || titles.degraded;
   subEl.textContent = subs[state] || subs.degraded;
+  hero.title = subEl.textContent + (grade ? " (" + grade.score + " / 100)" : "");
   hero.style.display = "flex";
 }
 
@@ -723,7 +657,8 @@ function v4ParseSetupDetail(detail) {
 function v4IsAnonymousContext(values) {
   if (!values) return false;
   if (values.visitorAnonymous === true) return true;
-  if (!values.visitorId && !values.accountId) return true;
+  // v5: values carries booleans only (visitorPresent / accountPresent).
+  if (values.visitorPresent !== true && values.accountPresent !== true) return true;
   return false;
 }
 
@@ -811,7 +746,9 @@ function v4BuildIssues(checks, setupData, values) {
   // state instead of per-field warnings. The docs link uses the verified
   // "Anonymous visitors" article ID (360032202751); UPDATE_1.md cited 851
   // which isn't a real Pendo article.
-  if (anonymous) {
+  // v5: the "Anonymous context" note is gone; the Visitor ID row already
+  // says Anonymous. Kept behind a constant flag for reference.
+  if (false && anonymous) {
     issues.push({
       id: "anonymous-context",
       sev: "info",
@@ -831,137 +768,117 @@ function v4BuildIssues(checks, setupData, values) {
   });
 }
 
-// --- Render: issue chips (title only) -----------------------------------
+// --- Render: one issue box (v5) -----------------------------------------
+//
+// v5 (mockup 8): the chip rows, the Copy Issues button and the "Why this
+// grade?" disclosure are replaced by one box. Each issue shows its title,
+// why, "Fix: ..." and a Docs link, with a divider between issues. A copy
+// icon in the top-right corner copies the same text.
 
 function v4RenderIssuesList(issues) {
   var section  = document.getElementById("issues-section");
-  var ok       = document.getElementById("ok-block");
-  var okTitle  = ok ? ok.querySelector(".ph-ok-title") : null;
-  var okSub    = ok ? ok.querySelector(".ph-ok-sub")   : null;
   var list     = document.getElementById("issues-list");
   var countEl  = document.getElementById("active-issues-count");
   var labelEl  = document.getElementById("active-issues-label");
-  var tabCount = document.getElementById("tab-status-count");
-  var copyWrap = document.getElementById("copy-issues-actions");
-  if (!section || !ok || !list || !countEl) return 0;
+  if (!section || !list || !countEl) return 0;
 
-  issues = issues || [];
-
-  var actionableCount = 0;
-  var infoCount = 0;
-  issues.forEach(function (iss) {
-    if (iss.sev === "info") infoCount++;
-    else actionableCount++;
-  });
-
-  // This action sits above the findings, outside the conditional section.
-  // Reset visibility on every render, including the zero-issue early return.
-  if (copyWrap) copyWrap.style.display = actionableCount > 0 ? "flex" : "none";
-
+  issues = (issues || []).filter(function (iss) { return iss.sev === "err" || iss.sev === "warn"; });
   list.innerHTML = "";
 
-  // Zero issues → just the default OK block, no list.
   if (issues.length === 0) {
     section.style.display = "none";
-    ok.style.display = "block";
-    if (okTitle) okTitle.textContent = "All systems operational";
-    if (okSub)   okSub.textContent   = "No issues detected on this page";
-    if (tabCount) { tabCount.textContent = ""; tabCount.style.display = "none"; }
     return 0;
   }
 
-  // Render the chips (one line each, title only).
-  issues.forEach(function (iss) {
-    var row = document.createElement("div");
-    row.className = "ph-issue";
-    row.setAttribute("data-sev", iss.sev);
-    row.setAttribute("data-issue-id", iss.id);
-    row.innerHTML = v4SeverityIcon(iss.sev) + '<span class="ph-issue-text"></span>';
-    row.querySelector(".ph-issue-text").textContent = iss.title;
-    list.appendChild(row);
-  });
+  var box = document.createElement("div");
+  box.className = "ph-issuebox";
+  box.setAttribute("data-sev", issues.some(function (i) { return i.sev === "err"; }) ? "err" : "warn");
 
-  section.style.display = "block";
-  countEl.textContent = issues.length;
-
-  // v4.4: info-only state → keep OK block visible (with a healthy-note copy)
-  // alongside the info chips. Subhead reads NOTES. Copy Issues hidden.
-  if (actionableCount === 0) {
-    if (labelEl) labelEl.textContent = "NOTES";
-    if (okTitle) okTitle.textContent = "Healthy";
-    if (okSub)   okSub.textContent   = infoCount + " informational note" + (infoCount !== 1 ? "s" : "");
-    ok.style.display = "block";
-  } else {
-    if (labelEl) labelEl.textContent = "ACTIVE ISSUES";
-    ok.style.display = "none";
-  }
-
-  // v4.4: tab count badge shows warn+err only (info doesn't count).
-  if (tabCount) {
-    if (actionableCount > 0) {
-      tabCount.textContent = actionableCount;
-      tabCount.style.display = "inline-flex";
-    } else {
-      tabCount.textContent = "";
-      tabCount.style.display = "none";
-    }
-  }
-  return actionableCount;
-}
-
-// --- Render: Why-this-grade per-issue blocks -----------------------------
-
-// Renders one .ph-why-item block per issue into the closed <details>
-// disclosure body. README v3 spec:
-//   <div class="ph-why-item">
-//     <div class="ph-why-item-title"><svg/>{title}</div>
-//     <p>{why}</p>
-//     <p><b>Fix:</b> {fix}. <a href="{docsUrl}">Docs →</a></p>
-//   </div>
-//
-// Inline `<code>` styling falls out of the CSS — see .ph-why-item code in
-// popup.css. We don't auto-format `code` ticks here; the template strings
-// already include backtick syntax which we render as HTML so the styling
-// applies.
-function v4RenderWhyItems(issues) {
-  var mount = document.getElementById("why-items");
-  if (!mount) return;
-  mount.innerHTML = "";
-  if (!issues || issues.length === 0) return;
+  var copy = document.createElement("button");
+  copy.className = "ph-issuebox-copy";
+  copy.id = "issues-copy";
+  copy.type = "button";
+  copy.title = "Copy issues";
+  copy.setAttribute("aria-label", "Copy issues");
+  copy.innerHTML = V4_SVG.copy;
+  copy.addEventListener("click", function () { v5CopyText(v5IssuesText(issues), copy, "issues"); });
+  box.appendChild(copy);
 
   issues.forEach(function (iss) {
     var item = document.createElement("div");
-    item.className = "ph-why-item";
+    item.className = "ph-ib-item";
+    item.setAttribute("data-sev", iss.sev);
+    item.setAttribute("data-issue-id", iss.id);
 
-    var titleEl = document.createElement("div");
-    titleEl.className = "ph-why-item-title";
-    titleEl.innerHTML = v4SeverityIcon(iss.sev) + '<span></span>';
-    titleEl.querySelector("span").textContent = iss.title;
-    item.appendChild(titleEl);
+    var t = document.createElement("div");
+    t.className = "ph-ib-title";
+    t.textContent = iss.title;
+    item.appendChild(t);
 
     if (iss.why) {
-      var whyP = document.createElement("p");
-      whyP.innerHTML = v4RenderBackticks(iss.why);
-      item.appendChild(whyP);
+      var w = document.createElement("div");
+      w.className = "ph-ib-p";
+      w.innerHTML = v4RenderBackticks(iss.why);
+      item.appendChild(w);
     }
-
     if (iss.fix || iss.docsUrl) {
-      var fixP = document.createElement("p");
-      var html = "";
-      if (iss.fix) html += "<b>Fix:</b> " + v4RenderBackticks(iss.fix);
+      var f = document.createElement("div");
+      f.className = "ph-ib-p";
+      var html = iss.fix ? "<b>Fix:</b> " + v4RenderBackticks(iss.fix) : "";
       if (iss.docsUrl) {
-        if (iss.fix) html += " ";
-        // v4.4: info-severity issues use "Learn about anonymous visitors →"
-        // copy (and similar). warn/err use the default "Docs →" label.
-        var linkLabel = (iss.sev === "info") ? "Learn about anonymous visitors →" : "Docs →";
-        html += '<a href="' + v4EscapeAttr(iss.docsUrl) + '" target="_blank" rel="noopener noreferrer">' + linkLabel + '</a>';
+        html += (html ? " " : "") + '<a href="' + v4EscapeAttr(iss.docsUrl) + '" target="_blank" rel="noopener noreferrer">Docs →</a>';
       }
-      fixP.innerHTML = html;
-      item.appendChild(fixP);
+      f.innerHTML = html;
+      item.appendChild(f);
     }
-
-    mount.appendChild(item);
+    box.appendChild(item);
   });
+
+  list.appendChild(box);
+  section.style.display = "block";
+  countEl.textContent = issues.length;
+  if (labelEl) labelEl.textContent = "ACTIVE ISSUES";
+  return issues.length;
+}
+
+// Plain text for the issue box's copy icon: the same title, why, fix and
+// Docs link the box shows. Built from the extension's own findings only:
+// no ID, no metadata value, no page console output.
+function v5IssuesText(issues) {
+  var url = (document.getElementById("page-url") || {}).textContent || "";
+  var grade = window.__lastGrade;
+  var head = "Pendo Health Check v" + chrome.runtime.getManifest().version
+    + (grade ? " · grade " + grade.letter : "")
+    + (url ? " · " + url : "");
+  // IDs go on the clipboard only, when the user presses copy. They are
+  // still never stored, logged or sent (see v5Ids).
+  var lines = [head,
+    "Visitor ID: " + (v5Ids.visitorId || "missing"),
+    "Account ID: " + (v5Ids.accountId || "missing"),
+    ""];
+  issues.forEach(function (iss, i) {
+    lines.push((i + 1) + ". " + iss.title);
+    if (iss.why) lines.push("   " + iss.why);
+    if (iss.fix) lines.push("   Fix: " + iss.fix);
+    if (iss.docsUrl) lines.push("   Docs: " + iss.docsUrl);
+    lines.push("");
+  });
+  return lines.join("\n").trim();
+}
+
+// Clipboard helper with a brief check-mark confirmation on the button.
+// `kind` goes to analytics as a label only; the copied text never does.
+function v5CopyText(text, btn, kind) {
+  Promise.resolve().then(function () {
+    return navigator.clipboard.writeText(text);
+  }).then(function () {
+    if (kind === "issues") { try { trackEvent("copy_report"); } catch (_) {} }
+    if (btn) {
+      btn.innerHTML = V4_SVG.check;
+      btn.classList.add("is-copied");
+      setTimeout(function () { btn.innerHTML = V4_SVG.copy; btn.classList.remove("is-copied"); }, 1200);
+    }
+  }).catch(function () {});
 }
 
 // Minimal markdown-ish: backtick spans become <code>. No other formatting.
@@ -976,109 +893,93 @@ function v4EscapeAttr(s) {
   return String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-// --- Compact quick-copy table -------------------------------------------
+// --- Identity checks (v5, mockup 8) ------------------------------------
+//
+// Visitor ID and Account ID show the real value (monospace, truncated, full
+// value on hover and on copy) with a copy button. An anonymous visitor ID
+// shows in amber. Metadata shows field counts only, never values.
+//
+// The IDs live in v5Ids, in this popup's memory, while the popup is open.
+// They are not in window.__lastValues, so feedback never sees them, and
+// nothing writes them to storage, analytics, logs or the badge.
+var v5Ids = { visitorId: null, accountId: null };
 
-function v4FormatChipValue(value) {
-  if (value === null || value === undefined || value === "") return null;
-  return String(value);
-}
-
-function v4RenderQuickCopyRow(spec, values) {
-  var raw = values[spec.key];
-  var display = v4FormatChipValue(raw);
-  var empty = display === null;
-
-  // .ph-id rows. <button> when copyable, <div> when empty.
-  var row = document.createElement(empty ? "div" : "button");
-  row.className = "ph-id";
-  if (empty) row.setAttribute("data-empty", "true");
-  if (!empty) {
-    row.type = "button";
-    row.setAttribute("data-key", spec.key);
-    row.setAttribute("aria-label", "Copy " + spec.label);
-  }
-
-  var label = document.createElement("span");
-  label.className = "ph-id-label";
-  label.textContent = spec.label;
-
-  var value = document.createElement("span");
-  value.className = "ph-id-value";
-  value.textContent = display !== null ? display : "Not set";
-  value.title = display !== null ? display : "Not available on this page";
-
-  var copyIcon = document.createElement("span");
-  copyIcon.className = "ph-id-copy";
-  copyIcon.innerHTML = V4_SVG.copy;
-
-  row.appendChild(label);
-  row.appendChild(value);
-  row.appendChild(copyIcon);
-
-  if (!empty) {
-    row.addEventListener("click", function () {
-      navigator.clipboard.writeText(display).then(function () {
-        row.classList.add("is-copied");
-        copyIcon.innerHTML = V4_SVG.check;
-        try { trackEvent("copy_chip", { key: spec.key }); } catch (_) {}
-        setTimeout(function () {
-          row.classList.remove("is-copied");
-          copyIcon.innerHTML = V4_SVG.copy;
-        }, 1000);
-      });
-    });
-  }
-  return row;
-}
-
-function v4RenderQuickCopy(values, specs, mountId) {
-  var mount = document.getElementById(mountId);
-  if (!mount) return;
-  mount.innerHTML = "";
+function v4IdentityRows(values, ids) {
   values = values || {};
-  specs.forEach(function (spec) {
-    if (v4FormatChipValue(values[spec.key]) !== null) {
-      mount.appendChild(v4RenderQuickCopyRow(spec, values));
+  ids = ids || {};
+  var rows = [];
+  if (values.visitorPresent === true && ids.visitorId) {
+    rows.push({ label: "Visitor ID", value: ids.visitorId, sev: values.visitorAnonymous === true ? "warn" : "pass", copy: "visitor" });
+  } else {
+    rows.push({ label: "Visitor ID", state: "Missing", sev: "warn" });
+  }
+  if (values.accountPresent === true && ids.accountId) {
+    rows.push({ label: "Account ID", value: ids.accountId, sev: "pass", copy: "account" });
+  } else {
+    rows.push({ label: "Account ID", state: "Missing", sev: "warn" });
+  }
+  var vf = Number(values.visitorFieldCount) || 0;
+  var af = Number(values.accountFieldCount) || 0;
+  rows.push({
+    label: "Metadata",
+    state: (vf + af) > 0 ? (vf + " visitor, " + af + " account field" + (af === 1 ? "" : "s")) : "No fields",
+    sev: (vf + af) > 0 ? "pass" : "warn"
+  });
+  return rows;
+}
+
+function v4RenderIdentity(values) {
+  var section = document.getElementById("identity-section");
+  var mount = document.getElementById("identity-rows");
+  if (!section || !mount) return;
+  mount.innerHTML = "";
+  v4IdentityRows(values, v5Ids).forEach(function (r) {
+    var row = document.createElement("div");
+    row.className = "ph-idrow";
+    var label = document.createElement("span");
+    label.className = "ph-idrow-label";
+    label.textContent = r.label;
+    var state = document.createElement("span");
+    state.className = "ph-idrow-state";
+    state.setAttribute("data-sev", r.sev);
+    if (r.value) {
+      state.classList.add("ph-idval");
+      state.textContent = r.value;
+      state.title = r.value;
+    } else {
+      state.textContent = r.state;
     }
+    row.appendChild(label);
+    row.appendChild(state);
+    if (r.value) {
+      var btn = document.createElement("button");
+      btn.className = "ph-idcopy";
+      btn.type = "button";
+      btn.title = "Copy " + r.label;
+      btn.setAttribute("aria-label", "Copy " + r.label);
+      btn.innerHTML = V4_SVG.copy;
+      var value = r.value;
+      btn.addEventListener("click", function () { v5CopyText(value, btn, null); });
+      row.appendChild(btn);
+    } else {
+      // Empty spacer keeps every value lined up with the copy-button column.
+      var spacer = document.createElement("span");
+      spacer.className = "ph-idcopy ph-idcopy-empty";
+      spacer.setAttribute("aria-hidden", "true");
+      row.appendChild(spacer);
+    }
+    mount.appendChild(row);
   });
-  mount.style.display = mount.children.length > 0 ? "" : "none";
-}
-
-function v4RenderAllQuickCopy(values) {
-  v4RenderQuickCopy(values, V4_CHIPS_HOME, "quick-copy-home");
-  v4RenderQuickCopy(values, V4_CHIPS_IDS, "quick-copy-ids");
-}
-
-// --- Tab switching --------------------------------------------------------
-
-function v4ActivateTab(name) {
-  // v4.2: state is on aria-selected (tabs) and aria-hidden (panels), per
-  // popup_reference.html. No "is-active" class is used for tabs.
-  var tabs = document.querySelectorAll(".ph-tab[data-tab]");
-  tabs.forEach(function (t) {
-    t.setAttribute("aria-selected", t.getAttribute("data-tab") === name ? "true" : "false");
-  });
-  var panels = document.querySelectorAll(".ph-panel[data-panel]");
-  panels.forEach(function (p) {
-    p.setAttribute("aria-hidden", p.getAttribute("data-panel") === name ? "false" : "true");
-  });
+  section.style.display = "";
 }
 
 // v4.4: v4SyncBadgeStateText removed — UPDATE_1.md Part 2 deleted the
 // footer "Badge on/off" label. The toggle on the Tools tab is the only
 // surface for badge state now.
 
-// --- Wireup: tabs, why-grade accordion, refresh, JSON copy, footer ------
+// --- Wireup: refresh, footer ------------------------------------------
 
 (function v4Wireup() {
-  // Segmented tab clicks (popup_reference.html uses .ph-tab[data-tab]).
-  document.querySelectorAll(".ph-tab[data-tab]").forEach(function (t) {
-    t.addEventListener("click", function () {
-      v4ActivateTab(t.getAttribute("data-tab"));
-      try { trackEvent("tab_switch", { tab: t.getAttribute("data-tab") }); } catch (_) {}
-    });
-  });
-
   // "Why this grade?" is a native <details> element now — no custom toggle JS.
 
   // Refresh button — re-run the diagnostic without reopening the popup.
@@ -1091,27 +992,6 @@ function v4ActivateTab(name) {
       // Re-run the same DOMContentLoaded flow by reloading the popup window.
       // Cheapest correct behavior; the popup is ephemeral state anyway.
       window.location.reload();
-    });
-  }
-
-  // Copy all IDs as JSON (IDs tab)
-  var copyJson = document.getElementById("copy-all-json");
-  if (copyJson) {
-    var jsonLabel = copyJson.querySelector(".btn-label");
-    copyJson.addEventListener("click", function () {
-      var values = window.__lastValues || {};
-      var payload = {};
-      V4_CHIPS_IDS.forEach(function (spec) {
-        payload[spec.key] = values[spec.key] === undefined ? null : values[spec.key];
-      });
-      navigator.clipboard.writeText(JSON.stringify(payload, null, 2)).then(function () {
-        if (jsonLabel) {
-          var orig = jsonLabel.textContent;
-          jsonLabel.textContent = "Copied!";
-          setTimeout(function () { jsonLabel.textContent = orig; }, 1500);
-        }
-        try { trackEvent("copy_ids_json"); } catch (_) {}
-      });
     });
   }
 
@@ -1381,13 +1261,24 @@ function renderSetup(data) {
 
 let currentTabId = null;
 
+// v5: origin + path only. Query strings and hashes are dropped because
+// they often hold emails, tokens or record IDs.
+function v5StripUrl(url) {
+  try {
+    var u = new URL(url);
+    return u.origin + u.pathname;
+  } catch (_) {
+    return String(url || "").split(/[?#]/)[0];
+  }
+}
+
 chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
   if (!tab) return;
   currentTabId = tab.id;
-  document.getElementById("page-url").textContent = tab.url || "";
-  // v4: also reflect the URL in the visible chip on the Status panel
-  var urlDisplay = document.getElementById("page-url-display");
-  if (urlDisplay) urlDisplay.textContent = tab.url || "—";
+  // v5: the copied issue text names the page without its query string or
+  // hash, which can carry emails, tokens or IDs.
+  var cleanUrl = v5StripUrl(tab.url || "");
+  document.getElementById("page-url").textContent = cleanUrl;
 
   if (
     !tab.url ||
@@ -1421,17 +1312,18 @@ chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
       }
       window.__lastChecks = data.checks;
       window.__lastValues = data.values || {};
+      // IDs live in this closure-scoped variable only (see v5Ids).
+      v5Ids = { visitorId: (data.ids && data.ids.visitorId) || null, accountId: (data.ids && data.ids.accountId) || null };
       activeTabId = "report";
       renderChecks(data.checks);
 
       // v4.3: build unified Issue[] from HC checks; setup data is folded in
       // below once it completes. Both renderers (issue chips + Why-this-grade
       // per-issue blocks) consume the same array.
-      v4RenderAllQuickCopy(window.__lastValues);
+      v4RenderIdentity(window.__lastValues);
       var prelimIssues = v4BuildIssues(data.checks, null, data.values);
       window.__lastIssues = prelimIssues;
       v4RenderIssuesList(prelimIssues);
-      v4RenderWhyItems(prelimIssues);
 
       // Re-render status filtered to detected environment
       const env = detectEnvFromChecks(data.checks);
@@ -1469,25 +1361,10 @@ chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
               var finalIssues = v4BuildIssues(data.checks, setupData, data.values);
               window.__lastIssues = finalIssues;
               v4RenderIssuesList(finalIssues);
-              v4RenderWhyItems(finalIssues);
 
               // Compute final grade from both HC and setup data
               const finalGrade = computeGrade(data.checks, setupIssues);
               renderGradeCard(finalGrade);
-
-              // v4: re-render quick copy with framework merged from setup data.
-              // (Chip set doesn't include framework, but __lastValues is
-              // kept up to date for any future consumers / IDs JSON copy.)
-              try {
-                var mergedValues = Object.assign({}, window.__lastValues || {});
-                if (setupData.framework && setupData.framework.name) {
-                  mergedValues.framework = setupData.framework.version
-                    ? (setupData.framework.name + " " + setupData.framework.version)
-                    : setupData.framework.name;
-                }
-                window.__lastValues = mergedValues;
-                v4RenderAllQuickCopy(mergedValues);
-              } catch (_) {}
 
               // Set badge on icon — send full analysis to background
               window.__lastTotalIssues = finalGrade.criticals + finalGrade.warnings;
@@ -1593,43 +1470,9 @@ function runPendoCommand(funcToInject, successMsg) {
     });
 }
 
-// v3: Run pendo.validateInstall() in the page's MAIN world and capture its
-// console output. Used by the Copy Issues handler to fold Pendo's own verdict
-// into the report. Returns "" if Pendo isn't on the page or the API isn't
-// available, so the caller can simply append-or-skip.
-function v3CaptureValidateInstall() {
-  if (!currentTabId) return Promise.resolve("");
-  return chrome.scripting.executeScript({
-    target: { tabId: currentTabId },
-    func: function () {
-      try {
-        if (typeof pendo === "undefined") return { skipped: "Pendo agent not present on this page." };
-        if (typeof pendo.validateInstall !== "function") return { skipped: "pendo.validateInstall() not available on this agent version." };
-        var captured = [];
-        var origLog = console.log;
-        var origWarn = console.warn;
-        console.log = function () { captured.push(Array.from(arguments).join(" ")); origLog.apply(console, arguments); };
-        console.warn = function () { captured.push("⚠ " + Array.from(arguments).join(" ")); origWarn.apply(console, arguments); };
-        try { pendo.validateInstall(); } finally {
-          console.log = origLog;
-          console.warn = origWarn;
-        }
-        return { output: captured.length > 0 ? captured.join("\n") : "validateInstall() completed with no console output." };
-      } catch (e) {
-        return { error: e.message };
-      }
-    },
-    world: "MAIN"
-  }).then(function (results) {
-    var r = results && results[0] && results[0].result;
-    if (!r) return "";
-    if (r.skipped) return r.skipped;
-    if (r.error) return "Error running pendo.validateInstall(): " + r.error;
-    return r.output || "";
-  }).catch(function (err) {
-    return "Error running pendo.validateInstall(): " + (err.message || "unknown");
-  });
-}
+// v5: the v3 validateInstall() capture was removed. Pendo's own console
+// output includes the visitor ID and metadata values, and v5 keeps every
+// value inside the page.
 
 document.getElementById("tool-launch-debug")?.addEventListener("click", () => {
   runPendoCommand(function () {
@@ -1662,253 +1505,35 @@ document.getElementById("tool-launch-debug")?.addEventListener("click", () => {
   }, "Debugger toggled");
 });
 
-// ---------------------------------------------------------------------------
-// Unified "Copy Issues" — plain English problems + fixes for Slack/Jira
-// ---------------------------------------------------------------------------
-
-function buildIssuesReport() {
-  const url = document.getElementById("page-url").textContent || "unknown page";
-  const lines = [];
-  // Preamble doubles as orientation for a human reader AND any LLM the user
-  // pastes this into. Keep it factual and short. No marketing.
-  lines.push(`Pendo Health Check report — ${url}`);
-  lines.push(`Generated: ${new Date().toLocaleString()} by github.com/prolitariat/pendo-health-check v${chrome.runtime.getManifest().version} (Chrome extension; side project, not an official Pendo product).`);
-  lines.push(`Findings are ordered by severity (PROBLEM > INCIDENT > WARNING > INFO > TIP). Doc URLs at the bottom are verified Pendo Help Center articles; CMP vendor URLs appear inline in the relevant fix.`);
-  lines.push("");
-
-  const reported = new Set(); // Track reported topics to avoid duplicates
-  const sources = new Set(); // Collect unique documentation URLs
-  const collectedIssues = []; // Collect all issues for priority sorting
-
-  // Severity priority: lower = more urgent
-  const SEVERITY_ORDER = { "PROBLEM": 0, "INCIDENT": 1, "WARNING": 2, "INFO": 3, "TIP": 4 };
-
-  function addIssue(severity, title, problem, fix) {
-    // Deduplicate by normalized title prefix — "Visitor ID" blocks "Visitor ID missing or anonymous"
-    const key = title.toLowerCase().replace(/[^a-z]/g, "");
-    for (const existing of reported) {
-      if (key.startsWith(existing) || existing.startsWith(key)) return;
-    }
-    reported.add(key);
-
-    let cleanFix = null;
-    if (fix) {
-      cleanFix = fix.replace(/\n\s*Docs:\s*(https?:\/\/[^\s]+)/g, (_, url) => {
-        sources.add(url);
-        return "";
-      });
-    }
-    collectedIssues.push({ severity, title, problem, fix: cleanFix });
-  }
-
-  // --- Health Check issues ---
-  const checks = window.__lastChecks || [];
-  const problems = checks.filter(c => c.status === "fail" || c.status === "warn");
-
-  // Check if CSP issues exist — used to make Network Requests fix context-aware
-  const setup = window.__lastSetup || {};
-  const hasCspIssues = setup.csp && setup.csp.issues && setup.csp.issues.some(i => i.severity === "error" || i.severity === "warning");
-
-  if (problems.length > 0) {
-    problems.forEach((c) => {
-      const severity = c.status === "fail" ? "PROBLEM" : "WARNING";
-      let fix;
-
-      if (c.label === "Data Transmission" && hasCspIssues) {
-        fix = "Your Content-Security-Policy is blocking Pendo requests. See the CSP directive fixes below.";
-      } else {
-        const remap = REMEDIATION_MAP[c.label];
-        fix = (remap && remap[c.status]) ? remap[c.status].replace(/^FIX:\s*/i, "") : null;
-      }
-      addIssue(severity, c.label, c.detail, fix);
-    });
-  }
-
-  // --- Setup Assistant issues ---
-
-  // CSP issues
-  if (setup.csp && setup.csp.issues && setup.csp.issues.length > 0) {
-    const cspProblems = setup.csp.issues.filter(i => i.severity === "error" || i.severity === "warning");
-    if (cspProblems.length > 0) {
-      cspProblems.forEach((issue) => {
-        const severity = issue.severity === "error" ? "PROBLEM" : "WARNING";
-        addIssue(severity, `CSP: ${issue.directive}`, issue.detail, issue.fix || null);
-      });
-    }
-  }
-
-  // Snippet issues
-  if (setup.snippet && !setup.snippet.isAsync && setup.snippet.loadMethod.indexOf("npm") === -1) {
-    addIssue("WARNING", "Synchronous script loading",
-      "The Pendo snippet is blocking page load.",
-      "Add the async attribute to the Pendo <script> tag.");
-  }
-
-  // Metadata warnings
-  const allFields = (setup.visitorFields || []).concat(setup.accountFields || []);
-  const warnFields = allFields.filter(f => f.warnings.length > 0);
-  if (warnFields.length > 0) {
-    warnFields.forEach((f) => {
-      const fixes = [];
-      f.warnings.forEach(w => {
-        if (w.indexOf("sensitive") !== -1) {
-          fixes.push("Remove this field or replace with a non-PII equivalent (e.g. hashed email). Settings → Data Mappings to toggle off.");
-        } else if (w.indexOf("letters, numbers, underscores") !== -1) {
-          fixes.push("Rename to use only letters, numbers, and underscores (e.g. \"my_field_name\"). Special characters may cause data mapping issues.");
-        } else if (w.indexOf("exceeds 1024") !== -1) {
-          fixes.push("Truncate or summarize this value — Pendo drops strings longer than 1024 characters.");
-        } else if (w.indexOf("Null/undefined") !== -1) {
-          fixes.push("Either pass a real value or omit this field entirely. Null values create phantom metadata entries in Pendo.");
-        } else if (w.indexOf("Nested object") !== -1) {
-          fixes.push("Flatten this object: e.g. { plan: { name: 'Pro' } } → { plan_name: 'Pro' }. Pendo silently ignores nested objects.");
-        } else if (w.indexOf("Array value") !== -1) {
-          fixes.push("Convert to a comma-separated string: e.g. ['a','b'] → 'a,b'. Pendo silently ignores arrays.");
-        } else if (w.indexOf("Function value") !== -1) {
-          fixes.push("Replace with the function's return value. Functions are not serialized and will be silently dropped.");
-        }
-      });
-      const fixText = fixes.length > 0
-        ? fixes.join("\n  ") + "\n  Docs: https://support.pendo.io/hc/en-us/articles/360046272771-Developer-s-guide-to-implementing-Pendo-using-the-install-script"
-        : "Review this field in your pendo.initialize() call and correct the value format.\n  Docs: https://support.pendo.io/hc/en-us/articles/360046272771-Developer-s-guide-to-implementing-Pendo-using-the-install-script";
-      addIssue("WARNING", `Metadata: "${f.key}"`,
-        f.warnings.join("; "),
-        fixText);
-    });
-  }
-
-  // Recommendations (errors and warnings only — skip topics already reported)
-  if (setup.recommendations) {
-    setup.recommendations.forEach((r) => {
-      if (r.severity === "error" || r.severity === "warning") {
-        var fixIdx = r.detail.indexOf("\n  FIX:");
-        var prob = fixIdx !== -1 ? r.detail.substring(0, fixIdx) : r.detail;
-        var fix = fixIdx !== -1 ? r.detail.substring(fixIdx + 7) : null;
-        addIssue(r.severity === "error" ? "PROBLEM" : "WARNING", r.title, prob, fix);
-      }
-    });
-  }
-
-  // --- Pendo Service Status (only if there's an active incident) ---
-  if (window.__pendoServiceStatus) {
-    const st = window.__pendoServiceStatus;
-    if (st.incidents && st.incidents.length > 0) {
-      st.incidents.forEach((inc) => {
-        const update = (inc.incident_updates && inc.incident_updates.length > 0)
-          ? inc.incident_updates[0].body : null;
-        addIssue("INCIDENT", inc.name,
-          `Status: ${inc.status}` + (update ? `. Latest update: ${update}` : ""),
-          null);
-      });
-    }
-  }
-
-  // --- Sort by severity and render ---
-  collectedIssues.sort((a, b) => {
-    return (SEVERITY_ORDER[a.severity] ?? 99) - (SEVERITY_ORDER[b.severity] ?? 99);
-  });
-
-  if (collectedIssues.length === 0) {
-    lines.push("No issues found. Everything looks healthy.");
-  } else {
-    let hasSubIdPlaceholder = false;
-    collectedIssues.forEach((issue, idx) => {
-      lines.push(`${idx + 1}. [${issue.severity}] ${issue.title}`);
-      lines.push(`   Problem: ${issue.problem}`);
-      if (issue.fix) {
-        // Normalize internal line breaks: replace \n followed by any whitespace
-        // with \n + consistent 3-space indent so all fix lines align under "Fix:"
-        const normalizedFix = issue.fix
-          .replace(/\(Replace SUB_ID with your Pendo subscription ID from app\.pendo\.io\/s\/\[SUB_ID\]\/\)\s*/gi, "")
-          .replace(/\n\s*/g, "\n   ")
-          .trim();
-        lines.push(`   Fix: ${normalizedFix}`);
-        if (normalizedFix.indexOf("YOUR_SUB_ID") !== -1) hasSubIdPlaceholder = true;
-      }
-    });
-    lines.push("");
-    lines.push("──");
-    lines.push(`Total: ${collectedIssues.length} issue${collectedIssues.length !== 1 ? "s" : ""}`);
-
-    // Add SUB_ID note once at the bottom if any fix references YOUR_SUB_ID
-    if (hasSubIdPlaceholder) {
-      lines.push("");
-      lines.push("── Note: YOUR_SUB_ID ──");
-      lines.push("Replace YOUR_SUB_ID with your Pendo subscription ID.");
-      lines.push("To find it: log in to app.pendo.io → the number in the URL after /s/ is your ID");
-      lines.push("(e.g. app.pendo.io/s/12345678/ → SUB_ID is 12345678)");
-    }
-  }
-
-  // Append Sources section if any documentation URLs were collected
-  if (sources.size > 0) {
-    lines.push("");
-    lines.push("── Sources ──");
-    const sourceLabels = {
-      "360032209131": "Content-Security-Policy (CSP)",
-      "360046272771": "Developer's guide to implementing Pendo using the install script",
-      "360031862272": "Installation for Single-Page Frameworks",
-      "360031832072": "Visitor and Account Metadata",
-      "360043539891": "CNAME for Pendo Insights and Guidance",
-      "21326554691227": "Data collection and compliance"
-    };
-    sources.forEach(url => {
-      // Extract article ID to generate a human-readable label
-      const match = url.match(/articles\/(\d+)/);
-      const label = match && sourceLabels[match[1]] ? sourceLabels[match[1]] : url;
-      lines.push(`• ${label}: ${url}`);
-    });
-  }
-
-  return lines.join("\n");
-}
-
-document.getElementById("tool-copy-issues")?.addEventListener("click", () => {
-  const btn = document.getElementById("tool-copy-issues");
-  const label = btn.querySelector(".btn-label");
-  const origLabel = label ? label.textContent : null;
-  // v3: also run pendo.validateInstall() so the artifact contains both the
-  // extension's interpretation AND Pendo's own verdict. The whole thing is
-  // one plain-text blob; the preamble orients both humans and LLMs.
-  if (label) label.textContent = "Running validateInstall()…";
-  v3CaptureValidateInstall().then(function (validateOutput) {
-    let combined = buildIssuesReport();
-    if (validateOutput) {
-      combined += "\n\n── Pendo's official validateInstall() output ──\n" + validateOutput;
-    }
-    return navigator.clipboard.writeText(combined);
-  }).then(() => {
-    trackEvent("copy_report");
-    if (label) {
-      label.textContent = "Copied!";
-      setTimeout(() => { label.textContent = origLabel || "Copy Issues to Clipboard"; }, 1500);
-    }
-  }).catch(() => {
-    if (label) label.textContent = origLabel || "Copy Issues to Clipboard";
-  });
-});
-
 // ===========================================================================
 // INJECTED FUNCTION: Health Check (runs in page MAIN world)
 // ===========================================================================
 
 function runPendoHealthCheck() {
   var checks = [];
-  // v3: Aggregate raw scalar values for the Quick Copy chip grid in the popup.
-  // Each value is best-effort; missing ones surface as gray chips.
+  // v5: `values` carries booleans, counts and agent config only (version,
+  // hosts, realm, a guide count). IDs travel separately in `ids`, below.
+  // v5 (mockup 8): the visitor and account IDs are returned in a separate
+  // `ids` object so the popup can show and copy them. The popup keeps them
+  // in memory only while it is open. They are never written to storage,
+  // logged, sent to analytics, put in feedback or put in the badge.
+  // Metadata is still reduced to field counts here; no metadata value
+  // leaves this function.
+  var ids = { visitorId: null, accountId: null };
   var values = {
     pendoLoaded: false,
     ready: null,
-    visitorId: null,
+    visitorPresent: false,
     visitorAnonymous: null,
-    accountId: null,
+    accountPresent: false,
+    visitorFieldCount: 0,
+    accountFieldCount: 0,
     version: null,
-    apiKey: null,
+    apiKeyPresent: false,
     dataHost: null,
     contentHost: null,
     realm: null,
-    activeGuides: null,
-    subscriptionId: null,
-    sessionId: null
+    activeGuides: null
   };
 
   function add(status, label, detail) {
@@ -1918,7 +1543,7 @@ function runPendoHealthCheck() {
   // 1. Pendo agent loaded
   if (typeof window.pendo === "undefined" || !window.pendo) {
     add("fail", "Pendo Agent Loaded", "Pendo is not installed on this page");
-    return { pendoDetected: false, checks: checks, values: values };
+    return { pendoDetected: false, checks: checks, values: values, ids: ids };
   }
   add("pass", "Pendo Agent Loaded", "Pendo is installed on this page");
   values.pendoLoaded = true;
@@ -1953,16 +1578,18 @@ function runPendoHealthCheck() {
       (pendo.get && pendo.get("visitor") && pendo.get("visitor").id) ||
       (pendo.visitorId) ||
       null;
-    values.visitorId = visitor;
+    values.visitorPresent = !!visitor;
+    if (visitor) ids.visitorId = String(visitor);
     if (!visitor) {
       add("fail", "Visitor ID", "No visitor ID found");
-    } else if (visitor.startsWith("VISITOR-") || visitor.startsWith("_PENDO_T_")) {
+    } else if (String(visitor).startsWith("VISITOR-") || String(visitor).startsWith("_PENDO_T_")) {
       values.visitorAnonymous = true;
-      add("pass", "Visitor ID", "Anonymous visitor (pre-auth pattern): " + visitor);
+      add("pass", "Visitor ID", "Anonymous visitor (pre-auth pattern)");
     } else {
       values.visitorAnonymous = false;
-      add("pass", "Visitor ID", visitor);
+      add("pass", "Visitor ID", "Set, not anonymous");
     }
+    visitor = null;
   } catch (e) {
     add("fail", "Visitor ID", "Error reading visitor ID: " + e.message);
   }
@@ -1974,15 +1601,25 @@ function runPendoHealthCheck() {
       (pendo.get && pendo.get("account") && pendo.get("account").id) ||
       (pendo.accountId) ||
       null;
-    values.accountId = account;
+    values.accountPresent = !!account;
+    if (account) ids.accountId = String(account);
     if (!account) {
       add("warn", "Account ID", "No account ID found");
     } else {
-      add("pass", "Account ID", account);
+      add("pass", "Account ID", "Set");
     }
+    account = null;
   } catch (e) {
     add("fail", "Account ID", "Error reading account ID: " + e.message);
   }
+
+  // v5: metadata field counts. Object.keys() reads field names only; no
+  // metadata value is read, returned or shown.
+  try {
+    var md = pendo.metadata && pendo.metadata.auto;
+    if (md && md.visitor && typeof md.visitor === "object") values.visitorFieldCount = Object.keys(md.visitor).length;
+    if (md && md.account && typeof md.account === "object") values.accountFieldCount = Object.keys(md.account).length;
+  } catch (_) {}
 
   // 6. Number of Pendo instances
   try {
@@ -2044,7 +1681,7 @@ function runPendoHealthCheck() {
       (pendo.get && pendo.get("apiKey")) ||
       (pendo.apiKey) ||
       null;
-    values.apiKey = apiKey;
+    values.apiKeyPresent = !!apiKey;
     if (!apiKey) {
       add("warn", "API Key", "Could not determine API key");
     }
@@ -2236,25 +1873,9 @@ function runPendoHealthCheck() {
     if (guides && typeof guides.length === "number") values.activeGuides = guides.length;
   } catch (_) {}
 
-  // v3: Subscription ID (chip only — what operators paste into Pendo tickets / API calls)
-  try {
-    var subId = null;
-    if (typeof pendo.getSubscriptionId === "function") subId = pendo.getSubscriptionId();
-    if (!subId && pendo._config && pendo._config.subscriptionId) subId = pendo._config.subscriptionId;
-    if (!subId && pendo.subscriptionId) subId = pendo.subscriptionId;
-    if (subId !== null && subId !== undefined) values.subscriptionId = String(subId);
-  } catch (_) {}
+  // v5: subscription ID and session ID are no longer read.
 
-  // v3: Session ID (chip only — what Pendo support asks for)
-  try {
-    var sid = null;
-    if (typeof pendo.getSessionId === "function") sid = pendo.getSessionId();
-    if (!sid && pendo._session && pendo._session.id) sid = pendo._session.id;
-    if (!sid && pendo.sessionId) sid = pendo.sessionId;
-    if (sid !== null && sid !== undefined) values.sessionId = String(sid);
-  } catch (_) {}
-
-  return { pendoDetected: true, checks: checks, values: values };
+  return { pendoDetected: true, checks: checks, values: values, ids: ids };
 }
 
 // ===========================================================================
