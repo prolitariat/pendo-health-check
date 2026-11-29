@@ -69,7 +69,7 @@ SCENES = [
             {"status": "warn", "label": "Agent Version", "detail": "Pre-2.x agent"},
         ],
         "setup": None,
-        "ask": False, "declined": True, "scroll": True
+        "ask": False, "declined": True, "full": True
     },
     {
         "name": "03-auto-check",
@@ -111,18 +111,16 @@ def build_page(scene):
       document.getElementById('auto-check-later').style.display = DECLINED ? '' : 'none';
       requestAnimationFrame(function () {
         var shell = document.querySelector('.ui-shell');
-        if (SCROLL) {
-          var body = document.querySelector('.ph-body');
-          var target = document.getElementById('issues-section');
-          if (body && target) body.scrollTop = target.offsetTop - body.offsetTop - 12;
-        }
+        // Show the whole popup for this scene instead of a scrolled view,
+        // so no row is cut at the edge of the scroll area.
+        if (FULL) Array.prototype.forEach.call(document.querySelectorAll('.ph-body'), function (b) { b.style.maxHeight = 'none'; b.style.overflow = 'visible'; });
         var h = shell.offsetHeight, k = Math.min(1.30, 720 / h);
         shell.style.transform = 'scale(' + k + ')';
         shell.style.left = Math.round(960 - 192 * k) + 'px';
         shell.style.top = Math.round((800 - h * k) / 2) + 'px';
         document.documentElement.dataset.ready = 'true';
       });
-    """.replace("VALUES", json.dumps(scene["values"])).replace("IDS", json.dumps(scene["ids"])).replace("CHECKS", json.dumps(scene["checks"])).replace("ASK", json.dumps(scene["ask"])).replace("DECLINED", json.dumps(scene["declined"])).replace("SCROLL", json.dumps(scene.get("scroll", False)))
+    """.replace("VALUES", json.dumps(scene["values"])).replace("IDS", json.dumps(scene["ids"])).replace("CHECKS", json.dumps(scene["checks"])).replace("ASK", json.dumps(scene["ask"])).replace("DECLINED", json.dumps(scene["declined"])).replace("FULL", json.dumps(scene.get("full", False)))
     composition = """
       body { width:1280px; height:800px; overflow:hidden; background:#F7F8FB; font-family:var(--sans); }
       .stage { position:relative; width:1280px; height:800px; overflow:hidden; }

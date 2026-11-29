@@ -418,8 +418,12 @@ body { width: 384px; background: var(--bg); }
    one issue box with a copy icon, ID rows with copy buttons.
    =========================================================================== */
 *:not(.ph-spinner), *:not(.ph-spinner)::before, *:not(.ph-spinner)::after { border-radius: 0 !important; }
-.ph-grade { width: 40px; height: 40px; font-size: 22px; box-shadow: none; }
-.ph-hero { padding: 10px 12px; box-shadow: none; }
+/* Grade in the header bar: letter tile + one word, no card. */
+.ph-hero { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; gap: 6px; flex: 0 0 auto; }
+.ph-hero .ph-grade { width: 22px; height: 22px; font-size: 13px; letter-spacing: 0; box-shadow: none; }
+.ph-hero-text { flex: 0 0 auto; }
+.ph-hero-title { font-size: 12.5px; font-weight: 600; letter-spacing: 0; margin: 0; white-space: nowrap; }
+.ph-hero-sub { display: none; }
 .ph-btn { box-shadow: none; }
 .ph-home-actions > .ph-actions:first-child { margin-top: 0; }
 

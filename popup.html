@@ -22,6 +22,14 @@
         </svg>
       </span>
       <span class="ph-brand">Health Check</span>
+      <!-- v5: grade letter + short status, in the header bar. data-status drives color. -->
+      <div class="ph-hero" id="hero" data-status="degraded" style="display:none">
+        <div class="ph-grade" id="grade-square">—</div>
+        <div class="ph-hero-text">
+          <div class="ph-hero-title" id="hero-title">Loading…</div>
+          <div class="ph-hero-sub" id="hero-sub"></div>
+        </div>
+      </div>
       <button class="ph-iconbtn" id="header-refresh" title="Refresh" aria-label="Refresh">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="23 4 23 10 17 10"/>
@@ -30,16 +38,6 @@
         </svg>
       </button>
     </div>
-
-    <!-- Hero: grade letter + status copy. data-status drives color. -->
-    <div class="ph-hero" id="hero" data-status="degraded" style="display:none">
-      <div class="ph-grade" id="grade-square">—</div>
-      <div class="ph-hero-text">
-        <div class="ph-hero-title" id="hero-title">Loading…</div>
-        <div class="ph-hero-sub" id="hero-sub"></div>
-      </div>
-    </div>
-
 
     <!-- Empty / loading / error states. Hero + tabs + body are hidden while one is active. -->
     <div class="ph-empty is-active" id="loading">

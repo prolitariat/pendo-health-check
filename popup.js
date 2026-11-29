@@ -471,10 +471,12 @@ function v4RenderHero(grade, state, issueCount, infoCount) {
   square.textContent = grade && grade.letter ? grade.letter : "—";
   square.title = grade ? (grade.score + " / 100 · " + grade.summary) : "";
 
+  // v5: the grade sits in the header bar, so the title is one word and
+  // the longer status line becomes the hover text.
   var titles = {
-    healthy:  "Pendo is healthy",
-    degraded: "Pendo is degraded",
-    outage:   "Pendo is not running"
+    healthy:  "Healthy",
+    degraded: "Degraded",
+    outage:   "Not running"
   };
   // v4.4: when only info issues exist on a healthy page, the sub-line
   // reads "Healthy · N notes" instead of the default copy.
@@ -489,6 +491,7 @@ function v4RenderHero(grade, state, issueCount, infoCount) {
 
   titleEl.textContent = titles[state] || titles.degraded;
   subEl.textContent = subs[state] || subs.degraded;
+  hero.title = subEl.textContent + (grade ? " (" + grade.score + " / 100)" : "");
   hero.style.display = "flex";
 }
 

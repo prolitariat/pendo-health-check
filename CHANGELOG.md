@@ -27,7 +27,8 @@ One screen, fewer controls, and no ID or metadata value is ever stored or sent. 
 - New Identity checks rows show the Visitor ID and Account ID values with a copy button each (anonymous IDs in amber), or Missing, and metadata as field counts.
 - IDs are never written to storage, logged, sent to analytics, added to feedback or shown on the badge. They reach the clipboard only when you press a copy button, including the issues copy icon.
 - An A grade now means nothing to fix: any warning caps the grade at B. An anonymous visitor's missing account ID no longer counts as a warning.
-- Squared corners and a smaller grade square.
+- The grade letter and a one-word status (Healthy, Degraded, Not running) sit in the header bar, with no grade card. Hover it for the full status.
+- Squared corners.
 - Health check details no longer include the visitor or account ID text.
 - Copied issues name the page without its query string or hash.
 - The API key is reduced to a yes/no check.

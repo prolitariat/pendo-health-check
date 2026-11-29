@@ -33,7 +33,7 @@ The 5.0.0 package summary is 116 characters. It is derived from `manifest.json`,
 
 The 5.0.0 set is in `store-screenshots/v5.0.0/`, made with `scripts/render-store-screenshots.py`. Do not reuse the 4.6.1 set; it shows Quick Copy IDs, the IDs tab and JSON export, which 5.0.0 removed.
 
-1. `01-main.png`: grade, Toggle Pendo Debugger, and Identity checks with visitor and account IDs and copy buttons.
+1. `01-main.png`: grade in the header bar, Toggle Pendo Debugger, and Identity checks with visitor and account IDs and copy buttons.
 2. `02-issues.png`: a B grade with the issues box (why, fix, docs link, copy all).
 3. `03-auto-check.png`: the one-time automatic-check offer.
 
