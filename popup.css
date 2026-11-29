@@ -215,7 +215,7 @@ body { width: 384px; background: var(--bg); }
 .ph-idrow-state[data-sev="pass"] { color: var(--ok-700); }
 .ph-idrow-state[data-sev="warn"] { color: var(--warn-700); }
 .ph-idrow-state[data-sev="fail"] { color: var(--err-700); }
-.ph-settings-head { margin-top: 16px; }
+.ph-subhead.ph-settings-head { margin-top: 16px; }
 
 /* Section heading */
 .ph-subhead {
