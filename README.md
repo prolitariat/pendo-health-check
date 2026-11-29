@@ -113,7 +113,8 @@ See [PRIVACY.md](PRIVACY.md) for the data inventory and external services. The a
 | `test-harness.html`, `tests/` | Development fixtures and legacy diagnostic test tooling. |
 | `scripts/package-cws.js` | Create a versioned extension ZIP. |
 | `STORE_LISTING.txt`, `CHROMEWEBSTORE.md` | Store copy, metadata, permissions, and release notes. |
-| `store-screenshots/v4.6.1/` | Store screenshots for 4.6.1. Version 5.0.0 needs a new set. |
+| `store-screenshots/v5.0.0/` | Store screenshots for 5.0.0, made with `scripts/render-store-screenshots.py`. |
+| `store-screenshots/v4.6.1/` | Store screenshots for 4.6.1. Not for reuse. |
 
 With Node.js installed, run `npm run package` to build `pendo-health-check-v5.0.0.zip`. The packaging script excludes development files and old ZIPs.
 

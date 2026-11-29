@@ -52,4 +52,7 @@ https://github.com/prolitariat/pendo-health-check/issues
 https://github.com/prolitariat/pendo-health-check/blob/main/PRIVACY.md
 
 --- SCREENSHOTS, IN ORDER ---
-New 5.0.0 screenshots needed. Do not reuse the 4.6.1 set.
+1. store-screenshots/v5.0.0/01-main.png
+2. store-screenshots/v5.0.0/02-issues.png
+3. store-screenshots/v5.0.0/03-auto-check.png
+Do not reuse the 4.6.1 set.
