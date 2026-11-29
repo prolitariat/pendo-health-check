@@ -2,6 +2,28 @@
 
 All notable changes to the Pendo Health Check Chrome extension are documented here.
 
+## [5.0.0] - 2026-11-29
+
+No ID or metadata values leave the inspected page. The extension still checks whether a visitor ID, account ID and metadata are set, but the in-page code turns those into yes/no answers and field counts before anything reaches the popup.
+
+### Removed
+
+- Quick Copy rows for Visitor ID and Account ID on the main view.
+- The IDs tab, including Subscription and Session values and Copy all as JSON.
+- The tabs. The popup is now one screen.
+- Reading the subscription ID and session ID.
+- Running `pendo.validateInstall()` during Copy Issues. Its console output includes the visitor ID and metadata values.
+- The `copy_chip`, `copy_ids_json` and `tab_switch` usage events.
+
+### Changed
+
+- Toggle Pendo Debugger is the main action, with a short note that it reads no values.
+- New Identity checks rows show Visitor ID as Set, Anonymous or Missing, Account ID as Set or Missing, and metadata as field counts.
+- Health check details no longer include the visitor or account ID text.
+- The page URL is shown and reported without its query string or hash.
+- The badge and auto-check switches moved from the Tools tab to the bottom of the main view.
+- The API key is reduced to a yes/no check.
+
 ## [4.6.1] - 2026-11-04
 
 - Hide unset identifier rows in the opening Status view and the IDs tab.

@@ -189,6 +189,34 @@ body { width: 384px; background: var(--bg); }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
+/* v5: privacy note under the debugger button */
+.ph-privacy-note {
+  font-size: 10.5px; line-height: 1.35;
+  color: var(--muted-fg);
+  margin: 6px 0 0;
+}
+
+/* v5: identity checks, presence only */
+.ph-identity { margin: 12px 0; }
+.ph-idrows {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.ph-idrow {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 7px 10px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.ph-idrow:last-child { border-bottom: none; }
+.ph-idrow-label { color: var(--fg); font-weight: 500; }
+.ph-idrow-state { font-size: 11.5px; color: var(--muted-fg); text-align: right; }
+.ph-idrow-state[data-sev="pass"] { color: var(--ok-700); }
+.ph-idrow-state[data-sev="warn"] { color: var(--warn-700); }
+.ph-idrow-state[data-sev="fail"] { color: var(--err-700); }
+.ph-settings-head { margin-top: 16px; }
+
 /* Section heading */
 .ph-subhead {
   font-size: 10px; font-weight: 600;

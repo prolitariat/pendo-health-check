@@ -152,7 +152,7 @@ function showView(id) {
     el.classList.toggle("is-active", v === id);
   });
   var anyEmpty = id === "loading" || id === "not-detected" || id === "error-state";
-  ["hero", "tabs", "content"].forEach(function (uid) {
+  ["hero", "content"].forEach(function (uid) {
     var el = document.getElementById(uid);
     if (el && anyEmpty) el.style.display = "none";
   });
@@ -162,10 +162,8 @@ function showTabs() {
   // v4: reveal hero card, segmented tabs, and the main content area.
   // Called once we've confirmed Pendo is present on the page.
   var hero    = document.getElementById("hero");
-  var tabs    = document.getElementById("tabs");
   var content = document.getElementById("content");
   if (hero)    hero.style.display = "flex";
-  if (tabs)    tabs.style.display = "flex";
   if (content) content.style.display = "block";
   // v4.2: ensure no empty state is left dangling visually.
   ["loading", "not-detected", "error-state"].forEach(function (v) {
@@ -495,20 +493,7 @@ var V4_SVG = {
   info:         '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
 };
 
-// Frequent ID copy actions are available immediately on Status. The IDs
-// tab retains the full table and JSON export.
-var V4_CHIPS_HOME = [
-  { key: "visitorId", label: "Visitor ID" },
-  { key: "accountId", label: "Account ID" }
-];
-var V4_CHIPS_IDS = [
-  { key: "visitorId",      label: "Visitor" },
-  { key: "accountId",      label: "Account" },
-  { key: "subscriptionId", label: "Subscription" },
-  { key: "sessionId",      label: "Session" },
-  { key: "version",        label: "Agent" },
-  { key: "realm",          label: "Realm" }
-];
+// v5: Quick Copy chip specs removed. No ID values reach the popup.
 
 // --- State derivation ----------------------------------------------------
 
@@ -723,7 +708,8 @@ function v4ParseSetupDetail(detail) {
 function v4IsAnonymousContext(values) {
   if (!values) return false;
   if (values.visitorAnonymous === true) return true;
-  if (!values.visitorId && !values.accountId) return true;
+  // v5: values carries booleans only (visitorPresent / accountPresent).
+  if (values.visitorPresent !== true && values.accountPresent !== true) return true;
   return false;
 }
 
@@ -976,109 +962,64 @@ function v4EscapeAttr(s) {
   return String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-// --- Compact quick-copy table -------------------------------------------
+// --- Identity checks (v5: presence only) --------------------------------
+//
+// v5 removed Quick Copy and the IDs tab. The in-page check returns only
+// booleans and counts for visitor, account and metadata, so this renderer
+// never sees an ID or a metadata value. It shows Set / Missing / Anonymous.
 
-function v4FormatChipValue(value) {
-  if (value === null || value === undefined || value === "") return null;
-  return String(value);
-}
-
-function v4RenderQuickCopyRow(spec, values) {
-  var raw = values[spec.key];
-  var display = v4FormatChipValue(raw);
-  var empty = display === null;
-
-  // .ph-id rows. <button> when copyable, <div> when empty.
-  var row = document.createElement(empty ? "div" : "button");
-  row.className = "ph-id";
-  if (empty) row.setAttribute("data-empty", "true");
-  if (!empty) {
-    row.type = "button";
-    row.setAttribute("data-key", spec.key);
-    row.setAttribute("aria-label", "Copy " + spec.label);
-  }
-
-  var label = document.createElement("span");
-  label.className = "ph-id-label";
-  label.textContent = spec.label;
-
-  var value = document.createElement("span");
-  value.className = "ph-id-value";
-  value.textContent = display !== null ? display : "Not set";
-  value.title = display !== null ? display : "Not available on this page";
-
-  var copyIcon = document.createElement("span");
-  copyIcon.className = "ph-id-copy";
-  copyIcon.innerHTML = V4_SVG.copy;
-
-  row.appendChild(label);
-  row.appendChild(value);
-  row.appendChild(copyIcon);
-
-  if (!empty) {
-    row.addEventListener("click", function () {
-      navigator.clipboard.writeText(display).then(function () {
-        row.classList.add("is-copied");
-        copyIcon.innerHTML = V4_SVG.check;
-        try { trackEvent("copy_chip", { key: spec.key }); } catch (_) {}
-        setTimeout(function () {
-          row.classList.remove("is-copied");
-          copyIcon.innerHTML = V4_SVG.copy;
-        }, 1000);
-      });
-    });
-  }
-  return row;
-}
-
-function v4RenderQuickCopy(values, specs, mountId) {
-  var mount = document.getElementById(mountId);
-  if (!mount) return;
-  mount.innerHTML = "";
+function v4IdentityRows(values) {
   values = values || {};
-  specs.forEach(function (spec) {
-    if (v4FormatChipValue(values[spec.key]) !== null) {
-      mount.appendChild(v4RenderQuickCopyRow(spec, values));
-    }
+  var rows = [];
+  if (values.visitorAnonymous === true) {
+    rows.push({ label: "Visitor ID", state: "Anonymous", sev: "warn" });
+  } else if (values.visitorPresent === true) {
+    rows.push({ label: "Visitor ID", state: "Set, not anonymous", sev: "pass" });
+  } else {
+    rows.push({ label: "Visitor ID", state: "Missing", sev: "warn" });
+  }
+  rows.push(values.accountPresent === true
+    ? { label: "Account ID", state: "Set", sev: "pass" }
+    : { label: "Account ID", state: "Missing", sev: "warn" });
+  var vf = Number(values.visitorFieldCount) || 0;
+  var af = Number(values.accountFieldCount) || 0;
+  rows.push({
+    label: "Metadata",
+    state: (vf + af) > 0 ? (vf + " visitor, " + af + " account fields") : "No fields",
+    sev: (vf + af) > 0 ? "pass" : "warn"
   });
-  mount.style.display = mount.children.length > 0 ? "" : "none";
+  return rows;
 }
 
-function v4RenderAllQuickCopy(values) {
-  v4RenderQuickCopy(values, V4_CHIPS_HOME, "quick-copy-home");
-  v4RenderQuickCopy(values, V4_CHIPS_IDS, "quick-copy-ids");
-}
-
-// --- Tab switching --------------------------------------------------------
-
-function v4ActivateTab(name) {
-  // v4.2: state is on aria-selected (tabs) and aria-hidden (panels), per
-  // popup_reference.html. No "is-active" class is used for tabs.
-  var tabs = document.querySelectorAll(".ph-tab[data-tab]");
-  tabs.forEach(function (t) {
-    t.setAttribute("aria-selected", t.getAttribute("data-tab") === name ? "true" : "false");
+function v4RenderIdentity(values) {
+  var section = document.getElementById("identity-section");
+  var mount = document.getElementById("identity-rows");
+  if (!section || !mount) return;
+  mount.innerHTML = "";
+  v4IdentityRows(values).forEach(function (r) {
+    var row = document.createElement("div");
+    row.className = "ph-idrow";
+    var label = document.createElement("span");
+    label.className = "ph-idrow-label";
+    label.textContent = r.label;
+    var state = document.createElement("span");
+    state.className = "ph-idrow-state";
+    state.setAttribute("data-sev", r.sev);
+    state.textContent = r.state;
+    row.appendChild(label);
+    row.appendChild(state);
+    mount.appendChild(row);
   });
-  var panels = document.querySelectorAll(".ph-panel[data-panel]");
-  panels.forEach(function (p) {
-    p.setAttribute("aria-hidden", p.getAttribute("data-panel") === name ? "false" : "true");
-  });
+  section.style.display = "";
 }
 
 // v4.4: v4SyncBadgeStateText removed — UPDATE_1.md Part 2 deleted the
 // footer "Badge on/off" label. The toggle on the Tools tab is the only
 // surface for badge state now.
 
-// --- Wireup: tabs, why-grade accordion, refresh, JSON copy, footer ------
+// --- Wireup: refresh, footer ------------------------------------------
 
 (function v4Wireup() {
-  // Segmented tab clicks (popup_reference.html uses .ph-tab[data-tab]).
-  document.querySelectorAll(".ph-tab[data-tab]").forEach(function (t) {
-    t.addEventListener("click", function () {
-      v4ActivateTab(t.getAttribute("data-tab"));
-      try { trackEvent("tab_switch", { tab: t.getAttribute("data-tab") }); } catch (_) {}
-    });
-  });
-
   // "Why this grade?" is a native <details> element now — no custom toggle JS.
 
   // Refresh button — re-run the diagnostic without reopening the popup.
@@ -1091,27 +1032,6 @@ function v4ActivateTab(name) {
       // Re-run the same DOMContentLoaded flow by reloading the popup window.
       // Cheapest correct behavior; the popup is ephemeral state anyway.
       window.location.reload();
-    });
-  }
-
-  // Copy all IDs as JSON (IDs tab)
-  var copyJson = document.getElementById("copy-all-json");
-  if (copyJson) {
-    var jsonLabel = copyJson.querySelector(".btn-label");
-    copyJson.addEventListener("click", function () {
-      var values = window.__lastValues || {};
-      var payload = {};
-      V4_CHIPS_IDS.forEach(function (spec) {
-        payload[spec.key] = values[spec.key] === undefined ? null : values[spec.key];
-      });
-      navigator.clipboard.writeText(JSON.stringify(payload, null, 2)).then(function () {
-        if (jsonLabel) {
-          var orig = jsonLabel.textContent;
-          jsonLabel.textContent = "Copied!";
-          setTimeout(function () { jsonLabel.textContent = orig; }, 1500);
-        }
-        try { trackEvent("copy_ids_json"); } catch (_) {}
-      });
     });
   }
 
@@ -1381,13 +1301,26 @@ function renderSetup(data) {
 
 let currentTabId = null;
 
+// v5: origin + path only. Query strings and hashes are dropped because
+// they often hold emails, tokens or record IDs.
+function v5StripUrl(url) {
+  try {
+    var u = new URL(url);
+    return u.origin + u.pathname;
+  } catch (_) {
+    return String(url || "").split(/[?#]/)[0];
+  }
+}
+
 chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
   if (!tab) return;
   currentTabId = tab.id;
-  document.getElementById("page-url").textContent = tab.url || "";
-  // v4: also reflect the URL in the visible chip on the Status panel
+  // v5: show and report the page without its query string or hash, which
+  // can carry emails, tokens or IDs.
+  var cleanUrl = v5StripUrl(tab.url || "");
+  document.getElementById("page-url").textContent = cleanUrl;
   var urlDisplay = document.getElementById("page-url-display");
-  if (urlDisplay) urlDisplay.textContent = tab.url || "—";
+  if (urlDisplay) urlDisplay.textContent = cleanUrl || "—";
 
   if (
     !tab.url ||
@@ -1427,7 +1360,7 @@ chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
       // v4.3: build unified Issue[] from HC checks; setup data is folded in
       // below once it completes. Both renderers (issue chips + Why-this-grade
       // per-issue blocks) consume the same array.
-      v4RenderAllQuickCopy(window.__lastValues);
+      v4RenderIdentity(window.__lastValues);
       var prelimIssues = v4BuildIssues(data.checks, null, data.values);
       window.__lastIssues = prelimIssues;
       v4RenderIssuesList(prelimIssues);
@@ -1474,20 +1407,6 @@ chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
               // Compute final grade from both HC and setup data
               const finalGrade = computeGrade(data.checks, setupIssues);
               renderGradeCard(finalGrade);
-
-              // v4: re-render quick copy with framework merged from setup data.
-              // (Chip set doesn't include framework, but __lastValues is
-              // kept up to date for any future consumers / IDs JSON copy.)
-              try {
-                var mergedValues = Object.assign({}, window.__lastValues || {});
-                if (setupData.framework && setupData.framework.name) {
-                  mergedValues.framework = setupData.framework.version
-                    ? (setupData.framework.name + " " + setupData.framework.version)
-                    : setupData.framework.name;
-                }
-                window.__lastValues = mergedValues;
-                v4RenderAllQuickCopy(mergedValues);
-              } catch (_) {}
 
               // Set badge on icon — send full analysis to background
               window.__lastTotalIssues = finalGrade.criticals + finalGrade.warnings;
@@ -1593,43 +1512,9 @@ function runPendoCommand(funcToInject, successMsg) {
     });
 }
 
-// v3: Run pendo.validateInstall() in the page's MAIN world and capture its
-// console output. Used by the Copy Issues handler to fold Pendo's own verdict
-// into the report. Returns "" if Pendo isn't on the page or the API isn't
-// available, so the caller can simply append-or-skip.
-function v3CaptureValidateInstall() {
-  if (!currentTabId) return Promise.resolve("");
-  return chrome.scripting.executeScript({
-    target: { tabId: currentTabId },
-    func: function () {
-      try {
-        if (typeof pendo === "undefined") return { skipped: "Pendo agent not present on this page." };
-        if (typeof pendo.validateInstall !== "function") return { skipped: "pendo.validateInstall() not available on this agent version." };
-        var captured = [];
-        var origLog = console.log;
-        var origWarn = console.warn;
-        console.log = function () { captured.push(Array.from(arguments).join(" ")); origLog.apply(console, arguments); };
-        console.warn = function () { captured.push("⚠ " + Array.from(arguments).join(" ")); origWarn.apply(console, arguments); };
-        try { pendo.validateInstall(); } finally {
-          console.log = origLog;
-          console.warn = origWarn;
-        }
-        return { output: captured.length > 0 ? captured.join("\n") : "validateInstall() completed with no console output." };
-      } catch (e) {
-        return { error: e.message };
-      }
-    },
-    world: "MAIN"
-  }).then(function (results) {
-    var r = results && results[0] && results[0].result;
-    if (!r) return "";
-    if (r.skipped) return r.skipped;
-    if (r.error) return "Error running pendo.validateInstall(): " + r.error;
-    return r.output || "";
-  }).catch(function (err) {
-    return "Error running pendo.validateInstall(): " + (err.message || "unknown");
-  });
-}
+// v5: the v3 validateInstall() capture was removed. Pendo's own console
+// output includes the visitor ID and metadata values, and v5 keeps every
+// value inside the page.
 
 document.getElementById("tool-launch-debug")?.addEventListener("click", () => {
   runPendoCommand(function () {
@@ -1866,16 +1751,9 @@ document.getElementById("tool-copy-issues")?.addEventListener("click", () => {
   const btn = document.getElementById("tool-copy-issues");
   const label = btn.querySelector(".btn-label");
   const origLabel = label ? label.textContent : null;
-  // v3: also run pendo.validateInstall() so the artifact contains both the
-  // extension's interpretation AND Pendo's own verdict. The whole thing is
-  // one plain-text blob; the preamble orients both humans and LLMs.
-  if (label) label.textContent = "Running validateInstall()…";
-  v3CaptureValidateInstall().then(function (validateOutput) {
-    let combined = buildIssuesReport();
-    if (validateOutput) {
-      combined += "\n\n── Pendo's official validateInstall() output ──\n" + validateOutput;
-    }
-    return navigator.clipboard.writeText(combined);
+  // v5: the report is built from the extension's own findings only.
+  Promise.resolve().then(function () {
+    return navigator.clipboard.writeText(buildIssuesReport());
   }).then(() => {
     trackEvent("copy_report");
     if (label) {
@@ -1893,22 +1771,25 @@ document.getElementById("tool-copy-issues")?.addEventListener("click", () => {
 
 function runPendoHealthCheck() {
   var checks = [];
-  // v3: Aggregate raw scalar values for the Quick Copy chip grid in the popup.
-  // Each value is best-effort; missing ones surface as gray chips.
+  // v5: no ID or metadata value leaves this function. Visitor, account and
+  // metadata are reduced to booleans and counts here, in the page, before
+  // anything is returned to the popup. Remaining fields are agent config
+  // (version, hosts, realm) and a guide count, none of which describe a
+  // person.
   var values = {
     pendoLoaded: false,
     ready: null,
-    visitorId: null,
+    visitorPresent: false,
     visitorAnonymous: null,
-    accountId: null,
+    accountPresent: false,
+    visitorFieldCount: 0,
+    accountFieldCount: 0,
     version: null,
-    apiKey: null,
+    apiKeyPresent: false,
     dataHost: null,
     contentHost: null,
     realm: null,
-    activeGuides: null,
-    subscriptionId: null,
-    sessionId: null
+    activeGuides: null
   };
 
   function add(status, label, detail) {
@@ -1953,16 +1834,17 @@ function runPendoHealthCheck() {
       (pendo.get && pendo.get("visitor") && pendo.get("visitor").id) ||
       (pendo.visitorId) ||
       null;
-    values.visitorId = visitor;
+    values.visitorPresent = !!visitor;
     if (!visitor) {
       add("fail", "Visitor ID", "No visitor ID found");
-    } else if (visitor.startsWith("VISITOR-") || visitor.startsWith("_PENDO_T_")) {
+    } else if (String(visitor).startsWith("VISITOR-") || String(visitor).startsWith("_PENDO_T_")) {
       values.visitorAnonymous = true;
-      add("pass", "Visitor ID", "Anonymous visitor (pre-auth pattern): " + visitor);
+      add("pass", "Visitor ID", "Anonymous visitor (pre-auth pattern)");
     } else {
       values.visitorAnonymous = false;
-      add("pass", "Visitor ID", visitor);
+      add("pass", "Visitor ID", "Set, not anonymous");
     }
+    visitor = null;
   } catch (e) {
     add("fail", "Visitor ID", "Error reading visitor ID: " + e.message);
   }
@@ -1974,15 +1856,24 @@ function runPendoHealthCheck() {
       (pendo.get && pendo.get("account") && pendo.get("account").id) ||
       (pendo.accountId) ||
       null;
-    values.accountId = account;
+    values.accountPresent = !!account;
     if (!account) {
       add("warn", "Account ID", "No account ID found");
     } else {
-      add("pass", "Account ID", account);
+      add("pass", "Account ID", "Set");
     }
+    account = null;
   } catch (e) {
     add("fail", "Account ID", "Error reading account ID: " + e.message);
   }
+
+  // v5: metadata field counts. Object.keys() reads field names only; no
+  // metadata value is read, returned or shown.
+  try {
+    var md = pendo.metadata && pendo.metadata.auto;
+    if (md && md.visitor && typeof md.visitor === "object") values.visitorFieldCount = Object.keys(md.visitor).length;
+    if (md && md.account && typeof md.account === "object") values.accountFieldCount = Object.keys(md.account).length;
+  } catch (_) {}
 
   // 6. Number of Pendo instances
   try {
@@ -2044,7 +1935,7 @@ function runPendoHealthCheck() {
       (pendo.get && pendo.get("apiKey")) ||
       (pendo.apiKey) ||
       null;
-    values.apiKey = apiKey;
+    values.apiKeyPresent = !!apiKey;
     if (!apiKey) {
       add("warn", "API Key", "Could not determine API key");
     }
@@ -2236,23 +2127,7 @@ function runPendoHealthCheck() {
     if (guides && typeof guides.length === "number") values.activeGuides = guides.length;
   } catch (_) {}
 
-  // v3: Subscription ID (chip only — what operators paste into Pendo tickets / API calls)
-  try {
-    var subId = null;
-    if (typeof pendo.getSubscriptionId === "function") subId = pendo.getSubscriptionId();
-    if (!subId && pendo._config && pendo._config.subscriptionId) subId = pendo._config.subscriptionId;
-    if (!subId && pendo.subscriptionId) subId = pendo.subscriptionId;
-    if (subId !== null && subId !== undefined) values.subscriptionId = String(subId);
-  } catch (_) {}
-
-  // v3: Session ID (chip only — what Pendo support asks for)
-  try {
-    var sid = null;
-    if (typeof pendo.getSessionId === "function") sid = pendo.getSessionId();
-    if (!sid && pendo._session && pendo._session.id) sid = pendo._session.id;
-    if (!sid && pendo.sessionId) sid = pendo.sessionId;
-    if (sid !== null && sid !== undefined) values.sessionId = String(sid);
-  } catch (_) {}
+  // v5: subscription ID and session ID are no longer read.
 
   return { pendoDetected: true, checks: checks, values: values };
 }

@@ -118,6 +118,7 @@ function v4AutoCheckProbe() {
     } catch (_) { criticals++; }
     // Visitor ID present (anonymous prefixes are intentional, not a problem)
     try {
+      // v5: presence check only. The value is never returned or stored.
       var visitor =
         (pendo.getVisitorId && pendo.getVisitorId()) ||
         (pendo.get && pendo.get("visitor") && pendo.get("visitor").id) ||

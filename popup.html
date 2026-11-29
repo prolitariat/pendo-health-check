@@ -41,14 +41,6 @@
       </div>
     </div>
 
-    <!-- Tabs -->
-    <div class="ph-tabs" id="tabs" role="tablist" style="display:none">
-      <button class="ph-tab" data-tab="status" role="tab" aria-selected="true">
-        Status <span class="ph-tab-count" id="tab-status-count" style="display:none">0</span>
-      </button>
-      <button class="ph-tab" data-tab="ids" role="tab" aria-selected="false">IDs</button>
-      <button class="ph-tab" data-tab="tools" role="tab" aria-selected="false">Tools</button>
-    </div>
 
     <!-- Empty / loading / error states. Hero + tabs + body are hidden while one is active. -->
     <div class="ph-empty is-active" id="loading">
@@ -69,7 +61,7 @@
     <!-- Body -->
     <div class="ph-body" id="content" style="display:none">
 
-      <!-- Status panel -->
+      <!-- v5: one screen, no tabs. -->
       <div class="ph-panel" data-panel="status" aria-hidden="false" role="tabpanel">
 
         <!-- URL chip -->
@@ -83,7 +75,6 @@
 
         <!-- Common actions stay above the diagnostic findings. -->
         <div class="ph-home-actions">
-          <div class="ph-ids" id="quick-copy-home" aria-label="Quick copy identifiers"></div>
           <div class="ph-actions">
             <button class="ph-btn ph-btn-primary" id="tool-launch-debug">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -92,6 +83,7 @@
               <span class="btn-label">Toggle Pendo Debugger</span>
             </button>
           </div>
+          <div class="ph-privacy-note">Reads no visitor, account or metadata values. Identity checks only report yes or no.</div>
           <div class="ph-tool-status" id="tool-status" role="status" aria-live="polite"></div>
           <div class="ph-actions" id="copy-issues-actions" style="display:none">
             <button class="ph-btn ph-btn-ghost" id="tool-copy-issues">
@@ -102,6 +94,13 @@
               <span class="btn-label">Copy Issues to Clipboard</span>
             </button>
           </div>
+        </div>
+
+        <!-- v5: identity checks report presence only (Set / Missing /
+             Anonymous). No ID or metadata value ever reaches the popup. -->
+        <div class="ph-identity" id="identity-section" style="display:none">
+          <div class="ph-subhead">Identity checks</div>
+          <div class="ph-idrows" id="identity-rows"></div>
         </div>
 
         <!-- All-systems-operational (healthy state) -->
@@ -143,26 +142,8 @@
           </details>
         </div>
 
-      </div>
-
-      <!-- IDs panel: fuller table with Subscription + Copy all as JSON -->
-      <div class="ph-panel" data-panel="ids" aria-hidden="true" role="tabpanel">
-        <div class="ph-subhead">Identifiers</div>
-        <div class="ph-ids" id="quick-copy-ids"></div>
-        <div class="ph-actions">
-          <button class="ph-btn ph-btn-primary" id="copy-all-json">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
-              <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
-            </svg>
-            <span class="btn-label">Copy all as JSON</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Tools panel: badge and auto-check settings -->
-      <div class="ph-panel" data-panel="tools" aria-hidden="true" role="tabpanel">
-        <div class="ph-subhead">Tools</div>
+        <!-- v5: the Tools tab is gone; its two switches live at the bottom. -->
+        <div class="ph-subhead ph-settings-head">Settings</div>
         <div class="ph-section">
           <div class="ph-setting">
             <span>Show badge on extension icon</span>
@@ -190,7 +171,7 @@
          per UPDATE_1.md Part 2. Version on the left, Send feedback on
          the right (margin-left: auto handles the spacing). -->
     <div class="ph-footer">
-      <span class="ph-footer-version" id="version-text">v4.6.1</span>
+      <span class="ph-footer-version" id="version-text">v5.0.0</span>
       <button class="ph-footer-feedback" id="feedback-btn">Send feedback</button>
     </div>
   </div>

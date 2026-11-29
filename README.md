@@ -1,18 +1,16 @@
 # Pendo Health Check
 
-A Chrome extension for inspecting the Pendo agent on the current web page. It brings an installation grade, available identifiers, debugger toggle, and diagnostic report into one popup.
+A Chrome extension for inspecting the Pendo agent on the current web page. It brings an installation grade, debugger toggle, identity checks, and diagnostic report into one popup, without reading visitor, account or metadata values.
 
 **Independent side project built by a Pendo user. It is not an official Pendo product and is not affiliated with or endorsed by Pendo.** Report extension issues here rather than opening a Pendo support ticket.
 
 [Chrome Web Store](https://chromewebstore.google.com/detail/pendo-health-check/clcjdjkhbhigpbcfliedfdielpjfjcmo) | [Report an issue](https://github.com/prolitariat/pendo-health-check/issues) | [Privacy](PRIVACY.md) | [Changelog](CHANGELOG.md)
 
-## Current version: 4.6.1
+## Current version: 5.0.0
 
-The opening **Status** view contains the grade, available Visitor ID and Account ID copy rows, and **Toggle Pendo Debugger**. **Copy Issues to Clipboard** appears above the findings when actionable warnings or errors exist.
+The popup is one screen. It shows the grade, **Toggle Pendo Debugger**, and **Identity checks** (Visitor ID as Set, Anonymous or Missing; Account ID as Set or Missing; metadata as field counts). **Copy Issues to Clipboard** appears when actionable warnings or errors exist. The badge and optional automatic-check settings are at the bottom, and the footer contains the version and **Send feedback**.
 
-The **IDs** tab shows available Visitor, Account, Subscription, Session, Agent, and Realm values. Unset rows are hidden. **Copy all as JSON** keeps the full set of identifier fields, including null values.
-
-The **Tools** tab contains the badge and optional automatic-check settings. The footer contains the version and **Send feedback**.
+Version 5.0.0 removed Quick Copy IDs, the IDs tab and JSON export. The in-page checks return yes/no answers and counts only, so no ID or metadata value reaches the extension.
 
 ## Install and test
 
@@ -24,7 +22,7 @@ To test the source:
 2. Open `chrome://extensions` and enable Developer mode.
 3. Choose **Load unpacked** and select the folder containing `manifest.json`.
 4. Disable older copies of Pendo Health Check while testing, and pin the test copy.
-5. Confirm the extension card and popup both show **4.6.1**.
+5. Confirm the extension card and popup both show **5.0.0**.
 6. Open a page with Pendo installed, such as `https://help.splunk.com/`, and open the extension.
 
 After replacing files, click **Reload** on the extension card and reopen the popup. The extension itself has no build step or runtime npm dependencies.
@@ -33,9 +31,8 @@ After replacing files, click **Reload** on the extension card and reopen the pop
 
 | View | Available actions |
 | --- | --- |
-| Status | Review the grade and findings; copy available Visitor/Account IDs; toggle Pendo's debugger; copy actionable findings; open **Why this grade?** for details. |
-| IDs | Copy populated identifiers individually or export all identifier fields as JSON. |
-| Tools | Toggle the issue-count badge and opt in to a smaller automatic check after page loads. |
+| Main view | Review the grade and findings; toggle Pendo's debugger; see whether visitor, account and metadata are set; copy actionable findings; open **Why this grade?** for details. |
+| Settings (bottom of main view) | Toggle the issue-count badge and opt in to a smaller automatic check after page loads. |
 
 On pages without Pendo, the popup displays **Pendo Not Detected**. Chrome's internal pages and other restricted pages cannot be inspected.
 
@@ -43,7 +40,7 @@ On pages without Pendo, the popup displays **Pendo Not Detected**. Chrome's inte
 
 Opening the popup runs this extension's `runPendoHealthCheck()` and `runPendoSetupAssistant()` functions in the page's main JavaScript context. The grade uses those checks.
 
-Clicking **Copy Issues to Clipboard** also calls `pendo.validateInstall()` when that method is available. Its synchronous `console.log` and `console.warn` output is appended to the report. The extension does not call `pendo.validateEnvironment()` and does not include standalone validation buttons.
+Version 5.0.0 no longer calls `pendo.validateInstall()`, because its console output includes the visitor ID and metadata values. The extension does not call `pendo.validateEnvironment()` either.
 
 The debugger action calls Pendo's `enableDebugging()` or `disableDebugging()` methods. It does not install or initialize the Pendo agent.
 
@@ -51,7 +48,7 @@ The debugger action calls Pendo's `enableDebugging()` or `disableDebugging()` me
 
 | Area | Signals inspected |
 | --- | --- |
-| Agent and identity | Agent presence, readiness, version, Visitor ID, Account ID, and duplicate agent scripts or objects. |
+| Agent and identity | Agent presence, readiness, version, whether Visitor ID and Account ID are set, and duplicate agent scripts or objects. |
 | Hosting and network | Pendo-related resource timing, readiness, configured hosts, and custom-domain/CNAME clues. |
 | Configuration | Disabled-feature flags and available visitor/account metadata, including naming, types, and potentially sensitive field names. |
 | Setup | Framework clues, snippet placement/loading, CSP headers or meta tags, and supported consent-manager signals. |
@@ -86,9 +83,9 @@ Turning automatic checks off requests removal of that optional access. Chrome re
 
 Diagnostic analysis runs in the browser. Badge and auto-check preferences are stored in `chrome.storage.local`; per-tab badge results are held by the service worker.
 
-The extension also sends usage events to the publisher's Cloudflare Worker. These contain event names and extension version, with basic context such as the selected tab, copied field name, Pendo-detected flag, or check counts. The usage-event payload does not include inspected page URLs, copied ID values, page contents, cookies, or authentication tokens. This version has no analytics opt-out control.
+The extension also sends usage events to the publisher's Cloudflare Worker. These contain event names and extension version, with basic context such as the Pendo-detected flag or check counts. The usage-event payload does not include inspected page URLs, ID values, page contents, cookies, or authentication tokens. This version has no analytics opt-out control.
 
-**Copy Issues** and JSON export write to your clipboard. A report can contain the inspected URL, diagnostic details, and values printed by Pendo's validator. Review it before sharing.
+**Copy Issues** writes to your clipboard. A report contains the page origin and path (no query string or hash), the findings, and metadata field names. It has no ID or metadata values. Review it before sharing.
 
 **Send feedback** opens a GitHub issue composition page containing extension and agent versions, realm, grade/status, issue severity counts, and browser user agent. It does not send page URLs or visitor/account IDs in that context and does not submit the issue for you. Text you add on GitHub is your responsibility to review.
 
@@ -116,11 +113,11 @@ See [PRIVACY.md](PRIVACY.md) for the data inventory and external services. The a
 | `test-harness.html`, `tests/` | Development fixtures and legacy diagnostic test tooling. |
 | `scripts/package-cws.js` | Create a versioned extension ZIP. |
 | `STORE_LISTING.txt`, `CHROMEWEBSTORE.md` | Store copy, metadata, permissions, and release notes. |
-| `store-screenshots/v4.6.1/` | Current store screenshots rendered from the popup with sample data. |
+| `store-screenshots/v4.6.1/` | Store screenshots for 4.6.1. Version 5.0.0 needs a new set. |
 
-With Node.js installed, run `npm run package` to build `pendo-health-check-v4.6.1.zip`. The packaging script excludes development files and old ZIPs.
+With Node.js installed, run `npm run package` to build `pendo-health-check-v5.0.0.zip`. The packaging script excludes development files and old ZIPs.
 
-`test-harness.html` provides eight Pendo/CSP/consent/framework scenarios. The legacy Puppeteer suite needs its expectations updated to match the current diagnostic return shape; it is not evidence that this release passed a full browser regression suite. Targeted identifier-rendering checks cover empty rows, falsey values, rerenders, and copying.
+`test-harness.html` provides eight Pendo/CSP/consent/framework scenarios. The legacy Puppeteer suite needs its expectations updated to match the current diagnostic return shape; it is not evidence that this release passed a full browser regression suite.
 
 When adding checks, keep `v4BuildIssues()` explanations, scoring, and the report output consistent. Test on a live Pendo page and representative fixtures, and inspect the actual popup before release.
 
