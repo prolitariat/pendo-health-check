@@ -57,7 +57,7 @@ SCENES = [
         "features": [
             ("One box, one copy", "Copy every issue and fix for a ticket or a chat."),
             ("Grades that mean something", "An A means there is nothing left to fix."),
-            ("No IDs in what you copy", "Copied issues never include visitor or account IDs.")
+            ("IDs in the copy, nowhere else", "Copied issues include the visitor and account IDs. Never stored or sent.")
         ],
         "values": dict(SAMPLE_VALUES, version="1.9.0", accountPresent=False, visitorFieldCount=3, accountFieldCount=0),
         "ids": {"visitorId": "visitor_demo_42", "accountId": None},

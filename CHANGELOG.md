@@ -23,9 +23,9 @@ One screen, fewer controls, and no ID or metadata value is ever stored or sent. 
 
 - Toggle Pendo Debugger is the main action.
 - Auto-check is offered once, under the debugger button. Allow asks Chrome for website access; No thanks hides the offer and adds a "Turn on auto-check" link to the footer.
-- Active issues are one box with a copy icon. Each issue shows its title, why it matters, the fix and a Docs link. The copy icon copies the same text.
+- Active issues are one box with a copy icon. Each issue shows its title, why it matters, the fix and a Docs link. The copy icon copies the same text, with the visitor and account IDs at the top.
 - New Identity checks rows show the Visitor ID and Account ID values with a copy button each (anonymous IDs in amber), or Missing, and metadata as field counts.
-- IDs are never written to storage, logged, sent to analytics, added to feedback, put in copied issues or shown on the badge.
+- IDs are never written to storage, logged, sent to analytics, added to feedback or shown on the badge. They reach the clipboard only when you press a copy button, including the issues copy icon.
 - An A grade now means nothing to fix: any warning caps the grade at B. An anonymous visitor's missing account ID no longer counts as a warning.
 - Squared corners and a smaller grade square.
 - Health check details no longer include the visitor or account ID text.

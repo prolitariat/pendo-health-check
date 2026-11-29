@@ -847,7 +847,12 @@ function v5IssuesText(issues) {
   var head = "Pendo Health Check v" + chrome.runtime.getManifest().version
     + (grade ? " · grade " + grade.letter : "")
     + (url ? " · " + url : "");
-  var lines = [head, ""];
+  // IDs go on the clipboard only, when the user presses copy. They are
+  // still never stored, logged or sent (see v5Ids).
+  var lines = [head,
+    "Visitor ID: " + (v5Ids.visitorId || "missing"),
+    "Account ID: " + (v5Ids.accountId || "missing"),
+    ""];
   issues.forEach(function (iss, i) {
     lines.push((i + 1) + ". " + iss.title);
     if (iss.why) lines.push("   " + iss.why);

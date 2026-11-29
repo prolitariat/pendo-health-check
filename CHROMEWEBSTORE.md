@@ -61,11 +61,11 @@ Do not reuse a blanket "no data handled" or "nothing leaves the extension" decla
 
 | Data | Current use |
 | --- | --- |
-| Visitor ID and account ID | Read and shown in the popup, with a copy button each. Held in memory only while the popup is open. Never stored, logged, sent, added to feedback or copied issues, or shown on the badge. |
+| Visitor ID and account ID | Read and shown in the popup, with a copy button each. Held in memory only while the popup is open. Never stored, logged, sent, added to feedback, or shown on the badge. Put on the clipboard only when the user presses a copy button. |
 | Metadata values | Not collected. In-page code returns only field counts, and field names and types. |
 | Current URL and page resources | The URL (origin and path only), script elements, resource timing and CSP headers are inspected locally for the requested diagnostics. |
 | Extension interactions and check counts | Sent as usage-event payloads to the publisher's Cloudflare Worker. No inspected URL, ID value, page content, cookie, or token is included in those payloads. |
-| Copied issues and IDs | Written to the user's clipboard only when requested. Copied issues contain the page origin and path, grade and findings, with no ID or metadata values. An ID copy button copies that one ID. |
+| Copied issues and IDs | Written to the user's clipboard only when requested. Copied issues contain the page origin and path, grade, visitor and account IDs, and findings, with no metadata values. An ID copy button copies that one ID. |
 | Technical feedback context | Sent to GitHub in the issue-composition URL when the user clicks Send feedback. The issue is not submitted automatically. |
 | Automatic-check preferences | Two booleans saved locally with `chrome.storage.local`. |
 

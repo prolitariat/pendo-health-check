@@ -85,7 +85,7 @@ Diagnostic analysis runs in the browser. Two yes/no auto-check preferences are s
 
 The extension also sends usage events to the publisher's Cloudflare Worker. These contain event names and extension version, with basic context such as the Pendo-detected flag or check counts. The usage-event payload does not include inspected page URLs, ID values, page contents, cookies, or authentication tokens. This version has no analytics opt-out control.
 
-The issues box's copy icon writes the issues to your clipboard with the page origin and path (no query string or hash) and the grade. It has no ID or metadata values. The ID copy buttons copy one ID each. Review before sharing.
+The issues box's copy icon writes the issues to your clipboard with the page origin and path (no query string or hash) the grade, and the visitor and account IDs. It has no metadata values. The ID copy buttons copy one ID each. Review before sharing.
 
 **Send feedback** opens a GitHub issue composition page containing extension and agent versions, realm, grade/status, issue severity counts, and browser user agent. It does not send page URLs or visitor/account IDs in that context and does not submit the issue for you. Text you add on GitHub is your responsibility to review.
 

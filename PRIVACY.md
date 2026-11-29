@@ -10,7 +10,7 @@ When you open the popup, the extension reads the active page's URL, Pendo agent 
 
 ## Visitor, account and metadata values
 
-Version 5.0.0 reads the visitor ID and account ID so the popup can show them and let you copy each one. The popup holds them in memory only while it is open. They are never written to storage, logged, sent to analytics or any other service, added to the feedback page, included in copied issues, or shown on the toolbar badge. Closing the popup discards them.
+Version 5.0.0 reads the visitor ID and account ID so the popup can show them and let you copy each one. The popup holds them in memory only while it is open. They are never written to storage, logged, sent to analytics or any other service, added to the feedback page, or shown on the toolbar badge. They leave the popup only on your clipboard, when you press a copy button. Closing the popup discards them.
 
 Metadata values are not collected. Code inside the inspected page returns only the number of metadata fields, and each field's name and value type for naming and type checks.
 
@@ -34,7 +34,7 @@ Version 5.0.0 has no analytics opt-out setting. Declining automatic checks does 
 
 ## Clipboard and reports
 
-The copy icon on the issues box writes the listed issues to your system clipboard: the page's origin and path (no query string or hash), the grade, and each issue's title, explanation, fix and documentation link. It contains no visitor ID, account ID or metadata values. Version 5.0.0 no longer adds `pendo.validateInstall()` output.
+The copy icon on the issues box writes the listed issues to your system clipboard: the page's origin and path (no query string or hash), the grade, and the visitor ID and account ID, and each issue's title, explanation, fix and documentation link. It contains no metadata values. Version 5.0.0 no longer adds `pendo.validateInstall()` output.
 
 The copy buttons beside Visitor ID and Account ID write that one value to your clipboard, only when you press them.
 

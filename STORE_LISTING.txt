@@ -26,7 +26,7 @@ Agent presence and readiness, identity, duplicate agent scripts, available confi
 The grade uses this extension's rules. Network signals do not prove server-side event delivery, and consent findings are prompts for implementation review.
 
 PRIVACY AND SHARING
-Diagnostic analysis runs in your browser. Visitor and account IDs are shown in the popup and copied only when you press their copy button; they are never stored or sent. Metadata values are never read into the extension. The extension sends usage events to the publisher's Cloudflare Worker, including event names, extension version, and basic action context or check counts. Those usage-event payloads exclude inspected URLs, visitor/account ID values, page contents, cookies, and authentication tokens. Version 5.0.0 has no analytics opt-out setting.
+Diagnostic analysis runs in your browser. Visitor and account IDs are shown in the popup and copied only when you press a copy button; they are never stored or sent. Metadata values are never read into the extension. The extension sends usage events to the publisher's Cloudflare Worker, including event names, extension version, and basic action context or check counts. Those usage-event payloads exclude inspected URLs, visitor/account ID values, page contents, cookies, and authentication tokens. Version 5.0.0 has no analytics opt-out setting.
 
 Copied reports contain the page address without its query string, the findings, and metadata field names. Review them before sharing. Send feedback opens a GitHub issue draft with technical context; it does not submit an issue automatically. The extension also requests Pendo's public service-status summary for copied-report context.
 
