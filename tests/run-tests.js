@@ -387,8 +387,9 @@ function testSourceQuality() {
   // JS checks
   assert(popupSource.includes("function runPendoHealthCheck"), "Health check function exists");
   assert(popupSource.includes("function runPendoSetupAssistant"), "Setup assistant function exists");
-  assert(popupSource.includes("REMEDIATION_MAP"), "Remediation map exists");
-  assert(popupSource.includes("SEVERITY_ORDER"), "Severity ordering exists");
+  // v5: one issue box with a copy icon replaced the Copy Issues report.
+  assert(popupSource.includes("function v5IssuesText"), "Issue box copy text exists");
+  assert(!/chrome\.storage\.local\.set\([^)]*(visitorId|accountId|v5Ids)/.test(popupSource), "IDs never written to storage");
   assert(popupSource.includes("maybeStartTour"), "Tour integration exists");
 
   // WCAG checks

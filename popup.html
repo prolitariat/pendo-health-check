@@ -22,6 +22,14 @@
         </svg>
       </span>
       <span class="ph-brand">Health Check</span>
+      <!-- v5: grade letter + short status, in the header bar. data-status drives color. -->
+      <div class="ph-hero" id="hero" data-status="degraded" style="display:none">
+        <div class="ph-grade" id="grade-square">—</div>
+        <div class="ph-hero-text">
+          <div class="ph-hero-title" id="hero-title">Loading…</div>
+          <div class="ph-hero-sub" id="hero-sub"></div>
+        </div>
+      </div>
       <button class="ph-iconbtn" id="header-refresh" title="Refresh" aria-label="Refresh">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="23 4 23 10 17 10"/>
@@ -29,25 +37,6 @@
           <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
         </svg>
       </button>
-    </div>
-
-    <!-- Hero: grade letter + status copy. data-status drives color. -->
-    <div class="ph-hero" id="hero" data-status="degraded" style="display:none">
-      <div class="ph-grade" id="grade-square">—</div>
-      <div class="ph-hero-text">
-        <div class="ph-hero-caption">Pendo Service Status</div>
-        <div class="ph-hero-title" id="hero-title">Loading…</div>
-        <div class="ph-hero-sub" id="hero-sub"></div>
-      </div>
-    </div>
-
-    <!-- Tabs -->
-    <div class="ph-tabs" id="tabs" role="tablist" style="display:none">
-      <button class="ph-tab" data-tab="status" role="tab" aria-selected="true">
-        Status <span class="ph-tab-count" id="tab-status-count" style="display:none">0</span>
-      </button>
-      <button class="ph-tab" data-tab="ids" role="tab" aria-selected="false">IDs</button>
-      <button class="ph-tab" data-tab="tools" role="tab" aria-selected="false">Tools</button>
     </div>
 
     <!-- Empty / loading / error states. Hero + tabs + body are hidden while one is active. -->
@@ -69,21 +58,11 @@
     <!-- Body -->
     <div class="ph-body" id="content" style="display:none">
 
-      <!-- Status panel -->
+      <!-- v5: one screen, no tabs. -->
       <div class="ph-panel" data-panel="status" aria-hidden="false" role="tabpanel">
-
-        <!-- URL chip -->
-        <div class="ph-url">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="7"/>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-          </svg>
-          <span class="ph-url-text" id="page-url-display">—</span>
-        </div>
 
         <!-- Common actions stay above the diagnostic findings. -->
         <div class="ph-home-actions">
-          <div class="ph-ids" id="quick-copy-home" aria-label="Quick copy identifiers"></div>
           <div class="ph-actions">
             <button class="ph-btn ph-btn-primary" id="tool-launch-debug">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -93,25 +72,24 @@
             </button>
           </div>
           <div class="ph-tool-status" id="tool-status" role="status" aria-live="polite"></div>
-          <div class="ph-actions" id="copy-issues-actions" style="display:none">
-            <button class="ph-btn ph-btn-ghost" id="tool-copy-issues">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
-                <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
-              </svg>
-              <span class="btn-label">Copy Issues to Clipboard</span>
-            </button>
+        </div>
+
+        <!-- v5: one-time ask for auto-check. Shown until the user allows it
+             or says no thanks; after a no, the footer offers it instead. -->
+        <div class="ph-ask" id="auto-check-ask" style="display:none">
+          <div class="ph-ask-title">Check Pendo pages automatically?</div>
+          <div class="ph-ask-text">Chrome will ask once. After that, Health Check checks each page in the background and shows the issue count on the toolbar icon. It never stores or sends IDs or metadata values.</div>
+          <div class="ph-ask-actions">
+            <button class="ph-btn ph-btn-primary" id="auto-check-allow">Allow</button>
+            <button class="ph-btn ph-btn-ghost" id="auto-check-skip">No thanks</button>
           </div>
         </div>
 
-        <!-- All-systems-operational (healthy state) -->
-        <div class="ph-ok" id="ok-block" style="display:none">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
-            <polyline points="22 4 12 14.01 9 11.01"/>
-          </svg>
-          <div class="ph-ok-title">All systems operational</div>
-          <div class="ph-ok-sub">No issues detected on this page</div>
+        <!-- v5: visitor and account IDs are shown and copyable. They live
+             only in this popup while it is open: never stored, never sent. -->
+        <div class="ph-identity" id="identity-section" style="display:none">
+          <div class="ph-subhead">Identity checks</div>
+          <div class="ph-idrows" id="identity-rows"></div>
         </div>
 
         <!-- Issues section (degraded / outage / info-only).
@@ -121,67 +99,8 @@
         <div id="issues-section" style="display:none">
           <div class="ph-subhead"><span id="active-issues-label">ACTIVE ISSUES</span> · <span id="active-issues-count">0</span></div>
           <div class="ph-issues" id="issues-list"></div>
-
-          <!-- Native <details> disclosure. No custom toggle JS. -->
-          <details class="ph-why">
-            <summary>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="10"/>
-                <line x1="12" y1="16" x2="12" y2="12"/>
-                <line x1="12" y1="8" x2="12.01" y2="8"/>
-              </svg>
-              Why this grade?
-              <svg class="ph-why-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="6 9 12 15 18 9"/>
-              </svg>
-            </summary>
-            <!-- v4.3: per-issue .ph-why-item blocks, one per active issue.
-                 Populated by v4RenderWhyItems(issues). Empty when there are
-                 no issues, in which case the parent <details> still renders
-                 but expanding it shows nothing — there's nothing to say. -->
-            <div class="ph-why-body" id="why-items"></div>
-          </details>
         </div>
 
-      </div>
-
-      <!-- IDs panel: fuller table with Subscription + Copy all as JSON -->
-      <div class="ph-panel" data-panel="ids" aria-hidden="true" role="tabpanel">
-        <div class="ph-subhead">Identifiers</div>
-        <div class="ph-ids" id="quick-copy-ids"></div>
-        <div class="ph-actions">
-          <button class="ph-btn ph-btn-primary" id="copy-all-json">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
-              <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
-            </svg>
-            <span class="btn-label">Copy all as JSON</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Tools panel: badge and auto-check settings -->
-      <div class="ph-panel" data-panel="tools" aria-hidden="true" role="tabpanel">
-        <div class="ph-subhead">Tools</div>
-        <div class="ph-section">
-          <div class="ph-setting">
-            <span>Show badge on extension icon</span>
-            <label class="ph-switch" aria-label="Show issue count badge on the extension icon">
-              <input type="checkbox" id="badge-enabled" checked>
-              <span class="ph-switch-track"></span>
-            </label>
-          </div>
-          <div class="ph-setting ph-setting-stacked">
-            <div class="ph-setting-text">
-              <span>Auto-check pages on load</span>
-              <span class="ph-setting-sub">Requires permission to read all pages. Badge updates without opening this popup.</span>
-            </div>
-            <label class="ph-switch" aria-label="Auto-check pages on load">
-              <input type="checkbox" id="auto-check-enabled">
-              <span class="ph-switch-track"></span>
-            </label>
-          </div>
-        </div>
       </div>
 
     </div>
@@ -190,7 +109,8 @@
          per UPDATE_1.md Part 2. Version on the left, Send feedback on
          the right (margin-left: auto handles the spacing). -->
     <div class="ph-footer">
-      <span class="ph-footer-version" id="version-text">v4.6.1</span>
+      <span class="ph-footer-version" id="version-text">v5.0.0</span>
+      <button class="ph-footer-feedback ph-footer-auto" id="auto-check-later" style="display:none">Turn on auto-check</button>
       <button class="ph-footer-feedback" id="feedback-btn">Send feedback</button>
     </div>
   </div>
