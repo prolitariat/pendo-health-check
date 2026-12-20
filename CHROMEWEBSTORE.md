@@ -76,3 +76,21 @@ Map this evidence to the dashboard's current category wording. For 5.0.0 keep "P
 Package upload, listing edits, review submission, and public release are separate steps. The publisher confirmed the package upload. Saved listing fields, privacy selections, and review status still need verification in the authenticated Developer Dashboard. No public release should be inferred from the package upload or this file.
 
 For ordinary publication, keep automatic publishing after review enabled. The release becomes public only after Google's review and publication.
+
+## Publishing through the API
+
+`.github/workflows/chrome-web-store.yml` runs by hand from the repository's Actions tab. It uses the Chrome Web Store API (v2) with a service account.
+
+| Action | What it does |
+| --- | --- |
+| `status` | Reads the item's current review and publish state. Changes nothing. |
+| `upload` | Builds the ZIP from the chosen commit with `scripts/package-cws.js` and uploads it as a draft. Does not submit. |
+| `upload-and-submit` | Uploads, then submits the current draft for review. Listing edits saved in the dashboard go in the same submission. |
+
+One-time setup:
+
+1. In Google Cloud, enable the Chrome Web Store API and create a service account with no roles. Create a JSON key for it.
+2. In the Developer Dashboard, add the service account's email on the Account page. One service account per publisher.
+3. In this repository, add a secret `CWS_SERVICE_ACCOUNT_KEY` holding the whole JSON key, and a variable `CWS_PUBLISHER_ID` holding the publisher ID from the dashboard's publisher settings. Delete the downloaded key file afterwards.
+
+The API can't change screenshots, descriptions or privacy answers. Make those edits in the dashboard and save them as a draft before running `upload-and-submit`.
