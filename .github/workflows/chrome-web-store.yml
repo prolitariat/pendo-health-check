@@ -1,0 +1,121 @@
+name: Chrome Web Store
+
+# Manual only. Uses the Chrome Web Store API (v2) with a service account.
+#
+# One-time setup (see CHROMEWEBSTORE.md, "Publishing through the API"):
+#   - Repository secret  CWS_SERVICE_ACCOUNT_KEY = the service account's JSON key
+#   - Repository variable CWS_PUBLISHER_ID       = publisher ID from the dashboard
+#
+# Actions:
+#   status             read the item's current review and publish state
+#   upload             build the ZIP from this commit and upload it (no submit)
+#   upload-and-submit  upload, then submit for review
+#
+# Screenshots and listing text can't be changed through the API; update those
+# in the Developer Dashboard.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "What to do"
+        required: true
+        default: status
+        type: choice
+        options:
+          - status
+          - upload
+          - upload-and-submit
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chrome-web-store
+  cancel-in-progress: false
+
+jobs:
+  cws:
+    runs-on: ubuntu-latest
+    env:
+      EXTENSION_ID: clcjdjkhbhigpbcfliedfdielpjfjcmo
+      PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+      API: https://chromewebstore.googleapis.com
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check setup
+        env:
+          KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::Missing secret CWS_SERVICE_ACCOUNT_KEY"; exit 1; }
+          [ -n "$PUBLISHER_ID" ] || { echo "::error::Missing variable CWS_PUBLISHER_ID"; exit 1; }
+
+      - name: Get access token
+        env:
+          KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keydir="$(mktemp -d)"
+          printf '%s' "$KEY" | jq -r .private_key > "$keydir/key.pem"
+          email="$(printf '%s' "$KEY" | jq -r .client_email)"
+          b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+          now=$(date +%s)
+          header=$(printf '{"alg":"RS256","typ":"JWT"}' | b64url)
+          claims=$(jq -nc --arg iss "$email" --argjson iat "$now" --argjson exp "$((now + 3000))" \
+            '{iss:$iss, scope:"https://www.googleapis.com/auth/chromewebstore", aud:"https://oauth2.googleapis.com/token", iat:$iat, exp:$exp}' | b64url)
+          sig=$(printf '%s.%s' "$header" "$claims" | openssl dgst -sha256 -sign "$keydir/key.pem" | b64url)
+          rm -rf "$keydir"
+          token=$(curl -sS --fail-with-body https://oauth2.googleapis.com/token \
+            -d grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer \
+            -d assertion="$header.$claims.$sig" | jq -r .access_token)
+          [ -n "$token" ] && [ "$token" != "null" ] || { echo "::error::Could not get an access token"; exit 1; }
+          echo "::add-mask::$token"
+          echo "CWS_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - name: Current status
+        run: |
+          set -euo pipefail
+          curl -sS --fail-with-body -H "Authorization: Bearer $CWS_TOKEN" \
+            "$API/v2/publishers/$PUBLISHER_ID/items/$EXTENSION_ID:fetchStatus" | tee status.json | jq .
+
+      - name: Build ZIP
+        if: inputs.action != 'status'
+        run: |
+          set -euo pipefail
+          node scripts/package-cws.js
+          version=$(jq -r .version manifest.json)
+          echo "ZIP=pendo-health-check-v$version.zip" >> "$GITHUB_ENV"
+          sha256sum "pendo-health-check-v$version.zip"
+          unzip -l "pendo-health-check-v$version.zip"
+
+      - name: Upload
+        if: inputs.action != 'status'
+        run: |
+          set -euo pipefail
+          curl -sS --fail-with-body -X POST -H "Authorization: Bearer $CWS_TOKEN" \
+            -H "Content-Type: application/zip" --data-binary "@$ZIP" \
+            "$API/upload/v2/publishers/$PUBLISHER_ID/items/$EXTENSION_ID:upload" | tee upload.json | jq .
+          for i in $(seq 1 30); do
+            state=$(jq -r '.uploadState // empty' upload.json)
+            [ "$state" = "IN_PROGRESS" ] || break
+            sleep 10
+            curl -sS --fail-with-body -H "Authorization: Bearer $CWS_TOKEN" \
+              "$API/v2/publishers/$PUBLISHER_ID/items/$EXTENSION_ID:fetchStatus" > upload.json
+            jq -r '.lastAsyncUploadState // .uploadState // empty' upload.json | sed 's/^/uploadState: /'
+            jq '{uploadState: (.lastAsyncUploadState // .uploadState)}' upload.json > tmp.json && mv tmp.json upload.json
+          done
+          state=$(jq -r '.uploadState // empty' upload.json)
+          echo "Upload state: $state"
+          [ "$state" = "SUCCEEDED" ] || { echo "::error::Upload did not succeed"; exit 1; }
+
+      - name: Submit for review
+        if: inputs.action == 'upload-and-submit'
+        run: |
+          set -euo pipefail
+          curl -sS --fail-with-body -X POST -H "Authorization: Bearer $CWS_TOKEN" \
+            -H "Content-Type: application/json" -d '{}' \
+            "$API/v2/publishers/$PUBLISHER_ID/items/$EXTENSION_ID:publish" | jq .
+          curl -sS --fail-with-body -H "Authorization: Bearer $CWS_TOKEN" \
+            "$API/v2/publishers/$PUBLISHER_ID/items/$EXTENSION_ID:fetchStatus" | jq .
